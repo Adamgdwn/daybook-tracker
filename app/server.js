@@ -21,6 +21,8 @@ const assets = {
   "/": ["workspace.html", "text/html"],
   "/app.js": ["app.js", "text/javascript"],
   "/styles.css": ["styles.css", "text/css"],
+  "/daybook.png": ["daybook.png", "image/png"],
+  "/writing-desk.png": ["writing-desk.png", "image/png"],
   "/model.js": ["model.js", "text/javascript"],
   "/storage.js": ["storage.js", "text/javascript"],
   "/backup.js": ["backup.js", "text/javascript"],
@@ -76,7 +78,7 @@ http
       )
         return json(res, 403, { error: "Local access only." });
       const route = new URL(req.url, "http://" + host).pathname;
-      if (route === "/api/identity" && req.method === "GET") return json(res, 200, { app: "daybook-personal", release: "0.2.0" });
+      if (route === "/api/identity" && req.method === "GET") return json(res, 200, { app: "daybook-personal", release: "0.3.0" });
       if (route === "/api/workspace" && req.method === "GET") return json(res, 200, { ...load(), outlookAvailable });
       if (route === "/api/workspace" && req.method === "PUT") {
         if (req.headers["content-type"] !== "application/json")

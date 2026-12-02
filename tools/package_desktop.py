@@ -9,14 +9,12 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
-from urllib.parse import unquote
 from urllib.error import URLError
 from urllib.request import urlopen
-import re
 
 from package_windows import ROOT, VERSION as NODE_VERSION, FILES
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 HASHES = {
     "darwin-arm64": "40e5607e5ecb3db9192723776da2d75d966260fc74a7a9e731c1bd67dda96bc8",
     "darwin-x64": "9e5b2644cf107befb6aefca676b96d3296bc10138096f022ed378d6233ed81f4",
@@ -27,7 +25,7 @@ HASHES = {
 
 def install_files(destination, node, target, temp):
     for name in FILES:
-        if name in ("Open Daybook.cmd", "Getting started.txt", "app/read-calendar.ps1"):
+        if name in ("Open Daybook.cmd", "Create desktop shortcut.cmd", "Daybook.ico", "Getting started.txt", "app/read-calendar.ps1"):
             continue
         dest = destination / name
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -60,7 +58,8 @@ def mac(temp, dist, arch):
     contents = app / "Contents"
     node = contents / "Helpers/node"
     install_files(contents / "Resources", node, "darwin-" + arch, temp)
-    info = dict(CFBundleIdentifier="io.github.adamgdwn.daybook", CFBundleName="Daybook",
+    shutil.copyfile(ROOT / "packaging/macos/Daybook.icns", contents / "Resources/Daybook.icns")
+    info = dict(CFBundleIconFile="Daybook.icns", CFBundleIdentifier="io.github.adamgdwn.daybook", CFBundleName="Daybook",
                 CFBundleExecutable="Daybook", CFBundlePackageType="APPL", LSUIElement=True,
                 CFBundleVersion=VERSION, CFBundleShortVersionString=VERSION, LSMinimumSystemVersion="13.5")
     (contents / "Info.plist").write_bytes(plistlib.dumps(info))
@@ -86,11 +85,9 @@ def linux(temp, dist, arch):
     binary.chmod(0o755)
     (share / "applications").mkdir()
     shutil.copyfile(ROOT / "packaging/linux/daybook.desktop", share / "applications/daybook.desktop")
-    icon_dir = share / "icons/hicolor/scalable/apps"
+    icon_dir = share / "icons/hicolor/256x256/apps"
     icon_dir.mkdir(parents=True)
-    html = (ROOT / "app/workspace.html").read_text(encoding="utf-8")
-    icon = re.search(r'href="data:image/svg\+xml,([^"]+)"', html)[1]
-    (icon_dir / "daybook.svg").write_text(unquote(icon), encoding="utf-8")
+    shutil.copyfile(ROOT / "app/daybook.png", icon_dir / "daybook.png")
     deb_arch = {"x64": "amd64", "arm64": "arm64"}[arch]
     control = root / "DEBIAN/control"
     control.parent.mkdir()

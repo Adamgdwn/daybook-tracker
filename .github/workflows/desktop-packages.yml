@@ -43,3 +43,32 @@ jobs:
           name: Daybook-${{ matrix.runner }}
           path: dist/Daybook-*
           if-no-files-found: error
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test
+      - run: python tools/package_windows.py
+      - name: Verify the extracted Windows launch and desktop shortcut
+        shell: pwsh
+        run: |
+          $install = Join-Path $env:RUNNER_TEMP 'Daybook check'
+          Expand-Archive dist/Daybook-Windows-x64.zip $install
+          $launcher = Join-Path $install 'Open Daybook.cmd'
+          & $launcher --check
+          if ($LASTEXITCODE -ne 0) { throw 'Windows launcher failed' }
+          $identity = Invoke-RestMethod 'http://127.0.0.1:8777/api/identity'
+          if ($identity.app -ne 'daybook-personal' -or $identity.release -ne '0.3.0') { throw 'Unexpected version' }
+          $record = Invoke-RestMethod 'http://127.0.0.1:8777/api/workspace'
+          if ($record.workspace.clients.Count -or $record.workspace.entries.Count) { throw 'Unexpected first-run data' }
+          & (Join-Path $install 'Create desktop shortcut.cmd')
+          $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+          $file = Get-Item -LiteralPath (Join-Path $desktop 'Daybook.lnk')
+          $link = (New-Object -ComObject WScript.Shell).CreateShortcut($file.FullName)
+          if ($link.TargetPath -ne $launcher -or $link.IconLocation -ne ((Join-Path $install 'Daybook.ico') + ',0')) { throw 'Unexpected shortcut' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Daybook-Windows
+          path: dist/Daybook-Windows-x64.zip
+          if-no-files-found: error

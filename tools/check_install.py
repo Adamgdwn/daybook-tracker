@@ -34,7 +34,7 @@ def main():
         path = Path(os.getenv("XDG_DATA_HOME", Path.home() / ".local/share")) / "daybook/workspace/workspace.json"
     check(not path.exists(), "Expected an unused test workspace.")
     subprocess.run(launch, check=True, timeout=30)
-    check(api("identity")["release"] == "0.2.0", "Unexpected launcher version.")
+    check(api("identity")["release"] == "0.3.0", "Unexpected launcher version.")
     blank = api("workspace")
     check(blank["workspace"]["clients"] == [] and blank["outlookAvailable"] is False, "Unexpected first run.")
     blank["workspace"]["clients"].append({"id": "sample", "name": "Test Studio", "color": "pine"})
@@ -49,7 +49,7 @@ def main():
     saved = json.loads(path.read_text())
     check(api("workspace")["workspace"] == saved["workspace"] == blank["workspace"], "Reopen lost data.")
     check(api("calendar")["source"] == "Sample calendar", "Calendar unavailable.")
-    for asset in ("/", "/app.js", "/backup.js", "/storage.js", "/xlsx.js"):
+    for asset in ("/", "/app.js", "/backup.js", "/storage.js", "/xlsx.js", "/writing-desk.png", "/daybook.png"):
         with urlopen("http://127.0.0.1:8777" + asset) as response:
             check(len(response.read()) > 100, f"Missing {asset}")
     print("Passed desktop launch, first run, save, stale-tab rejection, reopen, disk record, calendar and assets.")

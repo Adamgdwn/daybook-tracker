@@ -2,15 +2,17 @@
 
 Track time across clients and send each company a report of its hours and work notes. Daybook is free, works offline, and keeps your records on your computer.
 
-**[Try Daybook as a single HTML file](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook.html)** · Save the file, then double-click it. Use a regular browser window and return in the same browser profile. You can take your work into the desktop app later.
+**[Try Daybook as a single HTML file](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.3.0/Daybook.html)** · Save the file, then double-click it. Use a regular browser window and return in the same browser profile. You can take your work into the desktop app later.
 
-For everyday tracking, the installed edition saves directly to a workspace file. These downloads are part of the [cross-platform preview](https://github.com/Adamgdwn/daybook-tracker/releases/tag/v0.2.0).
+Want to look around first? [Open the sample workspace](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.3.0/Daybook-Demo.html) by saving the file and double-clicking it. It contains fictional clients and keeps its work separate from your own.
+
+For everyday tracking, the [Daybook 0.3.0 desktop downloads](https://github.com/Adamgdwn/daybook-tracker/releases/tag/v0.3.0) save directly to a workspace file.
 
 | Your computer | Download | First launch |
 | --- | --- | --- |
-| Mac with macOS 13.5 or later | [Apple silicon](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-macOS-arm64.zip) · [Intel](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-macOS-x64.zip) | Open the ZIP and drag **Daybook** to **Applications**. The preview is unnotarized. [Mac opening instructions](docs/getting-started.md#mac) |
-| Ubuntu, Debian or Linux Mint | [Intel/AMD 64-bit](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-Linux-amd64.deb) · [ARM64](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-Linux-arm64.deb) | Open the package with your software installer, then launch **Daybook** from Applications. |
-| Windows, Intel/AMD 64-bit | [Windows ZIP](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-Windows-x64.zip) | Right-click the ZIP, choose **Extract All**, then double-click **Open Daybook.cmd**. |
+| Mac with macOS 13.5 or later | [Apple silicon](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.3.0/Daybook-macOS-arm64.zip) · [Intel](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.3.0/Daybook-macOS-x64.zip) | Open the ZIP and drag **Daybook** to **Applications**. The Mac app is unnotarized. [Mac opening instructions](docs/getting-started.md#mac) |
+| Ubuntu, Debian or Linux Mint | [Intel/AMD 64-bit](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.3.0/Daybook-Linux-amd64.deb) · [ARM64](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.3.0/Daybook-Linux-arm64.deb) | Open the package with your software installer, then launch **Daybook** from Applications. |
+| Windows, Intel/AMD 64-bit | [Windows ZIP](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.3.0/Daybook-Windows-x64.zip) | Right-click the ZIP, choose **Extract All**, then double-click **Open Daybook.cmd**. Run **Create desktop shortcut.cmd** once to add the clock-and-pencil icon. |
 
 [See the calendar](#review-your-week) · [See a two-week report](#report-client-hours) · [Getting started guide](docs/getting-started.md)
 
@@ -30,17 +32,17 @@ Pin tasks you repeat, such as design reviews or supplier interviews. Starting an
 
 ## Review your week
 
-Open **Calendar → Week**. The example shows **12h 30m** across three clients. Select Wednesday and the entries below the grid show where its **2h 30m** went. The design review took 90 minutes and the supplier interview took an hour. Filled dots mark recorded time. Hollow dots mark meetings you can review after they end.
+Open **Calendar → Week**. The example shows **6h** across three clients. Select Wednesday, December 2 to see its four entries totaling **4h 15m**, including a 90-minute supplier interview. Filled dots mark recorded time. Hollow dots mark meetings you can review after they end.
 
-![Week of November 22–28 with daily totals and a color for each client. Wednesday, November 25 is selected, with two recorded entries and three meeting suggestions.](docs/images/calendar-week.png)
+![Week of November 29–December 5, 2026 with daily totals and a color for each client. Wednesday, December 2 is selected, with four recorded entries and sample meetings.](docs/images/calendar-week.png)
 
 ## Report client hours
 
-Open **Company reports**, choose a **Company**, and set **From** and **Through**. Both dates count. For a two-week report, choose a Monday and the Sunday 13 days later. You can use the same fields for any billing period.
+Open **Company reports**, choose a **Company**, and set **From** and **Through**. Both dates count. For a two-week report, choose a start date and an end date 13 days later. The example runs from November 19 through December 2. You can use the same fields for any billing period.
 
-![Tidemark Studio company report for November 16–29, 2026. Seven entries total 9 hours 30 minutes, with 8 hours 15 minutes billable and 1 hour 15 minutes non-billable. The company, dates, and export buttons are visible.](docs/images/biweekly-company-report.png)
+![Tidemark Studio company report for November 19–December 2, 2026. Six entries total 7 hours 15 minutes, with 6 hours 30 minutes billable and 5 hours 15 minutes unbilled. The company, dates, and export buttons are visible.](docs/images/biweekly-company-report.png)
 
-Here, Tidemark Studio has **9h 30m recorded** and **8h 15m billable**. **Download Excel** gives you the numbers in a spreadsheet. **Print / PDF** gives the client a page with their dates, hours, and work notes. [See the client’s copy](docs/getting-started.md#export-one-companys-report)
+Here, Tidemark Studio has **7h 15m recorded**, **6h 30m billable**, and **5h 15m unbilled**. **Download Excel** gives you the numbers in a spreadsheet. **Print / PDF** gives the client a page with their dates, hours, and work notes. [See the client’s copy](docs/getting-started.md#export-one-companys-report)
 
 ## Data, meetings, and backups
 

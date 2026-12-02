@@ -3,12 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#224f45" />
+    <meta name="theme-color" content="#334653" />
     <title>Daybook · Engagement tracker</title>
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23295046'/%3E%3Cpath d='M10 27V16m9 11V9m9 18V13' stroke='%23d8f3bb' stroke-width='4'/%3E%3C/svg%3E"
-    />
+    <link rel="icon" type="image/png" href="/daybook.png" />
     <link rel="stylesheet" href="/styles.css" />
     <script defer src="/model.js"></script>
     <script defer src="/storage.js"></script>
@@ -72,15 +69,16 @@
         </button>
       </header>
       <div class="page" id="daily-page">
-        <div class="page-heading">
-          <div>
+        <div class="page-heading journal-heading">
+          <div class="journal-date">
             <div class="eyebrow" id="day-label">Daily workspace</div>
             <h1 id="title">Today</h1>
             <div id="scope-details" class="scope-details"></div>
+            <button id="quick-entry" class="primary" data-action="quick">
+              <span data-icon="plus"></span>Quick entry
+            </button>
           </div>
-          <button id="quick-entry" class="primary" data-action="quick">
-            <span data-icon="plus"></span>Quick entry
-          </button>
+          <img class="desk-art" src="/writing-desk.png" alt="" width="1846" height="852" />
         </div>
         <template id="daily-timer-anchor"></template><div id="timer"></div>
         <section class="coverage" aria-labelledby="coverage-title">

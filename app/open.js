@@ -12,7 +12,7 @@ async function running() {
   }
   const id = await response.json().catch(() => ({}));
   if (id.app !== "daybook-personal") throw Error("Another application is using local port 8777.");
-  if (id.release !== "0.2.0") throw Error("An earlier Daybook is running. Restart your computer, then open this copy.");
+  if (id.release !== "0.3.0") throw Error("An earlier Daybook is running. Restart your computer, then open this copy.");
   return true;
 }
 

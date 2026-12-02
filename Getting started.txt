@@ -8,7 +8,9 @@ Personal engagement tracker for Windows x64
 4. Select that client in the sidebar. Click Start timer, then End timer when you finish.
    Your first timer creates a General work task. Use Manage to add or rename tasks.
 
-Open Daybook.cmd again whenever you want to return. Your entries save on this PC.
+For a desktop icon, keep the extracted folder in a permanent location and run
+Create desktop shortcut.cmd once. Double-click the Daybook clock-and-pencil
+icon whenever you want to return. You can also reopen Open Daybook.cmd. Your entries save on this PC.
 Quick entry accepts durations such as 45m or 2.5h. Company reports lets you select
 a client and date range and download Excel or print. Under Vacation tracker,
 choose Edit allowance to enter your own entitlement and carry-forward.
@@ -21,4 +23,4 @@ Review a completed meeting before adding it to your time entries.
 To keep a backup, open Workspace setup and choose Download backup. To move
 your work to another edition, open Workspace setup there, choose Restore
 backup and select your JSON file. Windows also saves your working copy under
-%LOCALAPPDATA%\Daybook\workspace. Restart Windows before upgrading from 0.1.0.
+%LOCALAPPDATA%\Daybook\workspace. Restart Windows before opening an upgrade.

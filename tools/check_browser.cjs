@@ -13,7 +13,12 @@ async function check() {
   const backup = path.join(temp, "daybook.json");
   const errors = [];
   try {
-    const offline = await browser.newContext({ offline: true });
+    const offline = await browser.newContext();
+    const networkRequests = [];
+    await offline.route(/^https?:/, route => {
+      networkRequests.push(route.request().url());
+      return route.abort();
+    });
     const page = await offline.newPage();
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(pathToFileURL(path.resolve("dist", "Daybook.html")).href);
@@ -35,6 +40,7 @@ async function check() {
     const saved = JSON.parse(await fs.readFile(backup, "utf8")).workspace;
     assert.equal(saved.entries.length, 1);
     assert.ok(saved.entries[0].minutes > 0);
+    assert.deepEqual(networkRequests, []);
 
     const desktop = await browser.newPage();
     desktop.on("pageerror", error => errors.push(error.message));

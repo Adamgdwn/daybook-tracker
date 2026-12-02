@@ -1,0 +1,16 @@
+name: Bug report
+description: Describe something that did not work as expected.
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Include the Daybook release, Windows version, and the steps you took. Use fictional clients and notes.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect, and what happened?
+    validations:
+      required: true

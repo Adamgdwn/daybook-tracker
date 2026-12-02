@@ -1,0 +1,24 @@
+DAYBOOK FOR WINDOWS
+Personal engagement tracker for Windows x64
+
+1. Right-click the downloaded ZIP and choose Extract All. Keep the extracted folder.
+2. Double-click Open Daybook.cmd in that folder. Daybook opens in your browser.
+3. Open Workspace setup in the sidebar, just above Workspace settings. Choose
+   Add a client, enter the name of your first client and save it. Click Done.
+4. Select that client in the sidebar. Click Start timer, then End timer when you finish.
+   Your first timer creates a General work task. Use Manage to add or rename tasks.
+
+Open Daybook.cmd again whenever you want to return. Your entries save on this PC.
+Quick entry accepts durations such as 45m or 2.5h. Company reports lets you select
+a client and date range and download Excel or print. Under Vacation tracker,
+choose Edit allowance to enter your own entitlement and carry-forward.
+
+The meeting inbox starts with a sample calendar. To read your own meetings, select
+Workspace settings > Calendar source > Classic Outlook on this PC and save.
+This option uses the default calendar in your signed-in classic Outlook for Windows.
+Review a completed meeting before adding it to your time entries.
+
+For a backup, finish your edits, then press Windows+R and enter
+%LOCALAPPDATA%\Daybook\workspace
+Copy workspace.json somewhere you keep personal backups. The original ZIP contains
+the application only. Keep your own backup if you move to a different PC.

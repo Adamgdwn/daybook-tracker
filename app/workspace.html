@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#224f45" />
+    <title>Daybook · Engagement tracker</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23295046'/%3E%3Cpath d='M10 27V16m9 11V9m9 18V13' stroke='%23d8f3bb' stroke-width='4'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+    <script defer src="/model.js"></script>
+    <script defer src="/reports.js"></script>
+    <script defer src="/calendar.js"></script>
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to workspace</a>
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span>Daybook
+      </div>
+      <div class="side-caption">Workspace</div>
+      <button id="all-clients" class="nav-row" data-action="scope" data-id="">
+        <span data-icon="grid"></span>All clients
+      </button>
+      <button id="calendar-nav" class="nav-row" data-action="calendar">
+        <span data-icon="calendar"></span>Calendar
+      </button>
+      <button id="daily-nav" class="nav-row" data-action="daily">
+        <span data-icon="book"></span>Daily Workspace
+      </button>
+      <button id="reports-nav" class="nav-row" data-action="reports">
+        <span data-icon="chart"></span>Company reports
+      </button>
+      <button id="vacation-nav" class="nav-row" data-action="vacation">
+        <span data-icon="sun"></span>Vacation tracker
+      </button>
+      <div class="side-caption client-caption">
+        Clients
+        <button class="icon-button" data-action="client-new" aria-label="Add client">
+          <span data-icon="plus"></span>
+        </button>
+      </div>
+      <nav aria-label="Clients" id="clients"></nav>
+      <div class="side-bottom">
+        <button id="setup-nav" class="nav-row" data-action="setup">
+          <span data-icon="guide"></span>Workspace setup
+        </button>
+        <button class="nav-row" data-action="settings">
+          <span data-icon="settings"></span>Workspace settings
+        </button>
+        <div class="local">
+          <span class="local-icon" data-icon="laptop"></span>
+          <div><strong id="workspace-name">Personal workspace</strong><small>Saved on this computer</small></div>
+        </div>
+      </div>
+    </aside>
+    <main id="main">
+      <header class="topline">
+        <div class="crumb">
+          <button class="mobile-menu icon-button" data-action="menu" aria-label="Toggle client selector">
+            <span data-icon="menu"></span></button
+          ><span data-icon="book"></span> Workspace <span class="slash">/</span>
+          <strong id="crumb">All clients</strong>
+        </div>
+        <button class="date-btn" data-action="date">
+          <span data-icon="calendar"></span><span id="date-label"></span>
+        </button>
+      </header>
+      <div class="page" id="daily-page">
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow" id="day-label">Daily workspace</div>
+            <h1 id="title">Today</h1>
+            <div id="scope-details" class="scope-details"></div>
+          </div>
+          <button id="quick-entry" class="primary" data-action="quick">
+            <span data-icon="plus"></span>Quick entry
+          </button>
+        </div>
+        <template id="daily-timer-anchor"></template><div id="timer"></div>
+        <section class="coverage" aria-labelledby="coverage-title">
+          <div class="coverage-top">
+            <div class="cover-label">
+              <span data-icon="chart"></span>
+              <h2 id="coverage-title">Daily coverage</h2>
+            </div>
+            <button class="cover-target" data-action="settings" title="Edit daily target">
+              <span data-icon="target"></span><span id="target"></span>
+            </button>
+          </div>
+          <div class="cover-stats">
+            <div><strong id="recorded">—</strong><span class="cover-unit">recorded</span></div>
+            <span id="remaining"></span>
+          </div>
+          <div id="bar" class="bar" role="img"></div>
+          <div class="legend" id="legend"></div>
+        </section>
+        <div class="work-grid">
+          <section class="panel">
+            <div class="panel-head">
+              <h2><span class="panel-icon" data-icon="pin"></span>Pinned tasks</h2>
+              <button class="text-button" data-action="catalog">Manage</button>
+            </div>
+            <div id="pins"></div>
+          </section>
+          <template id="daily-meetings-anchor"></template>
+          <section class="panel" id="meeting-panel">
+            <div class="panel-head">
+              <h2><span class="panel-icon" data-icon="calendar"></span>Meeting inbox</h2>
+              <button
+                class="icon-button"
+                data-action="refresh"
+                title="Check calendar now"
+                aria-label="Check calendar now"
+              >
+                <span data-icon="refresh"></span>
+              </button>
+            </div>
+            <div id="meetings"></div>
+            <div id="calendar-status" class="calendar-status"></div>
+          </section>
+        </div>
+        <template id="daily-entries-anchor"></template>
+        <section class="panel ledger" id="entries-panel">
+          <div class="panel-head">
+            <h2><span class="panel-icon" data-icon="list"></span>Time entries</h2>
+            <span id="entry-count" class="muted"></span>
+          </div>
+          <div id="entries"></div>
+        </section>
+      </div>
+      <section class="page" id="setup-page" hidden aria-labelledby="setup-title">
+        <div class="page-heading"><h1 id="setup-title" tabindex="-1">Workspace setup</h1></div>
+        <section class="panel setup-start">
+          <h2>Add your clients and tasks</h2>
+          <p>Add a client to give it a place in the sidebar. Daybook creates a <strong>General</strong> engagement for that client, so you can start timing right away.</p>
+          <p>Use <strong>Manage clients and tasks</strong> to rename a client, add a project as an engagement, or pin a frequent task. Open an engagement to set its billing default, monthly hours budget, or a custom field for time entries.</p>
+          <div class="setup-actions">
+            <button class="primary" data-action="client-new">Add a client</button>
+            <button class="subtle" data-action="catalog">Manage clients and tasks</button>
+          </div>
+        </section>
+        <div class="setup-topics">
+          <section class="panel">
+            <h2>Record your time</h2>
+            <p>For today’s work, select the client in the sidebar and choose <strong>Start timer</strong>. Choose <strong>End timer</strong> to save. For work you’ve already done, use <strong>Quick entry</strong> and enter a duration such as <strong>45m</strong> or <strong>2.5h</strong>.</p>
+            <button class="subtle" data-action="daily">Open Daily Workspace</button>
+          </section>
+          <section class="panel">
+            <h2>Set your hours and calendar</h2>
+            <p>Choose a daily time target and the client you want to see when Daybook opens. The meeting inbox starts with sample meetings. To use your own, choose <strong>Classic Outlook on this PC</strong> as the calendar source and sign in to classic Outlook for Windows.</p>
+            <button class="subtle" data-action="settings">Open workspace settings</button>
+          </section>
+          <section class="panel">
+            <h2>Review meetings</h2>
+            <p>Open a date in <strong>Calendar</strong>. Use <strong>All clients</strong> to see unassigned meetings. After a meeting ends, review it, choose a client and task, then confirm the time or link it to an overlapping timed entry.</p>
+            <button class="subtle" data-action="calendar">Open calendar</button>
+          </section>
+          <section class="panel">
+            <h2>Report by company</h2>
+            <p>Choose a company and date range to see its hours and work notes. Use <strong>Download Excel</strong> or <strong>Print / PDF</strong> to share that company’s report.</p>
+            <button class="subtle" data-action="reports">Open company reports</button>
+          </section>
+          <section class="panel">
+            <h2>Track vacation</h2>
+            <p>Choose a year and use <strong>Edit allowance</strong> to enter your entitlement and any days carried forward. Use <strong>Add vacation</strong> to book dates and see your remaining balance.</p>
+            <button class="subtle" data-action="vacation">Open vacation tracker</button>
+          </section>
+        </div>
+      </section>
+      <section class="page" id="calendar-page" hidden aria-labelledby="calendar-title">
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow" id="calendar-scope"></div>
+            <h1 id="calendar-title">Calendar</h1>
+          </div>
+        </div>
+        <div class="panel calendar-board">
+          <div class="calendar-toolbar">
+            <div class="calendar-nav">
+              <button class="icon-button" data-action="cal-prev" aria-label="Previous period">‹</button>
+              <button class="subtle" data-action="cal-today">Today</button>
+              <button class="icon-button" data-action="cal-next" aria-label="Next period">›</button>
+            </div>
+            <div class="calendar-switch" role="group" aria-label="Calendar view">
+              <button data-action="cal-mode" data-id="month">Month</button>
+              <button data-action="cal-mode" data-id="week">Week</button>
+            </div>
+          </div>
+          <div class="calendar-weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+          <div id="calendar-grid" class="calendar-grid" role="group" aria-label="Calendar dates"></div>
+          <div class="calendar-summary"><div id="calendar-totals"></div><div class="calendar-key"><span><i></i>Recorded</span><span><i></i>Meeting</span></div></div>
+        </div>
+        <div id="calendar-copy" class="calendar-copy" role="status" hidden></div>
+        <div class="calendar-agenda-heading">
+          <div><h2 id="agenda-date"></h2><p id="agenda-hours" class="muted"></p></div>
+          <button id="calendar-add" class="primary" data-action="quick"><span data-icon="plus"></span>Quick entry</button>
+        </div>
+        <template id="calendar-timer-anchor"></template>
+        <template id="calendar-entries-anchor"></template>
+        <template id="calendar-meetings-anchor"></template>
+        <p id="calendar-window" class="calendar-window"></p>
+      </section>
+      <section class="page" id="vacation-page" hidden aria-labelledby="vacation-title">
+        <div class="page-heading">
+          <h1 id="vacation-title">Vacation tracker</h1>
+          <button class="primary" data-action="vacation-new"><span data-icon="plus"></span>Add vacation</button>
+        </div>
+        <section class="panel ledger report-ledger" aria-label="Annual vacation balance">
+          <div class="panel-head">
+            <label class="field vacation-year">Vacation year<select id="vacation-year"></select></label>
+            <button class="text-button" data-action="vacation-allowance">Edit allowance</button>
+          </div>
+          <div class="report-stats" id="vacation-stats"></div>
+        </section>
+        <section class="panel ledger report-ledger">
+          <div class="panel-head"><h2>Bookings and time off</h2></div>
+          <div id="vacation-rows"></div>
+        </section>
+      </section>
+      <section class="page" id="report-page" hidden aria-labelledby="report-title">
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">Reporting</div>
+            <h1 id="report-title">Company reports</h1>
+          </div>
+        </div>
+        <div class="report-filters">
+          <label class="field">Company<select id="report-client"></select></label>
+          <label class="field">From<input id="report-from" type="date" required /></label>
+          <label class="field">Through<input id="report-to" type="date" required /></label>
+          <button class="text-button" data-action="report-month">This month</button>
+          <button class="text-button" id="report-all-dates" data-action="report-all-dates" hidden>All dates</button>
+        </div>
+        <p id="report-error" role="alert"></p>
+        <div id="report-result"></div>
+        <details id="original-records" hidden>
+          <summary>Original tracker records</summary>
+          <div id="original-records-body"></div>
+        </details>
+      </section>
+    </main>
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <form id="form">
+        <div class="dialog-head">
+          <h2 id="dialog-title"></h2>
+          <button class="icon-button" type="button" data-action="close" aria-label="Close dialog">
+            <span data-icon="close"></span>
+          </button>
+        </div>
+        <div id="fields"></div>
+        <p id="form-error" role="alert"></p>
+        <div id="actions"></div>
+      </form>
+    </dialog>
+    <div id="notice" role="status"></div>
+  </body>
+</html>

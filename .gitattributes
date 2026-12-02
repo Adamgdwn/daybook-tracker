@@ -1,0 +1,8 @@
+* text=auto
+*.js text eol=lf
+*.md text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+*.cmd text eol=crlf
+*.png binary
+/vendor/xlsx.full.min.js -text

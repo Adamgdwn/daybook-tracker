@@ -1,0 +1,9 @@
+/dist/
+/runtime/
+node_modules/
+workspace.json
+workspace.json.tmp
+*.xlsx
+*.zip
+*.log
+__pycache__/

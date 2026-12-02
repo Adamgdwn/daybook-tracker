@@ -1,0 +1,1171 @@
+"use strict";
+const D = window.Daybook;
+const $ = (selector) => document.querySelector(selector);
+const esc = (value) =>
+  String(value ?? "").replace(
+    /[&<>"']/g,
+    (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch],
+  );
+const paths = {
+  grid: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  calendar: "M4 6h16v15H4z M8 3v6 M16 3v6 M4 11h16",
+  plus: "M12 5v14 M5 12h14",
+  book: "M5 3h14v18H5z M9 3v18",
+  guide: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1zm0 0v14",
+  chart: "M4 18v-5 M10 18V5 M16 18V9 M21 20H2",
+  sun: "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2",
+  target: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0z M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0z",
+  menu: "M3 6h18 M3 12h18 M3 18h18",
+  pin: "m14 3 7 7-3 1-3 5-2 1-2-2-6 6 6-6-3-3 6-5z",
+  list: "M8 6h13 M8 12h13 M8 18h13 M3 6h1 M3 12h1 M3 18h1",
+  clock: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0z M12 6v6l4 2",
+  play: "m7 4 12 8-12 8z",
+  stop: "M6 6h12v12H6z",
+  close: "m5 5 14 14 M19 5 5 19",
+  refresh: "M20 7v5h-5 M4 17v-5h5 M5 9a7 7 0 0 1 12-4l3 4 M4 15l3 4a7 7 0 0 0 12-4",
+  edit: "m4 16 11-11 4 4L8 20H4z M13 7l4 4",
+  laptop: "M4 4h16v13H4z M2 20h20",
+  settings: "M4 6h6m5 0h5 M4 12h2m5 0h9 M4 18h10m5 0h1 M10 4h4v4h-4z M6 10h4v4H6z M14 16h4v4h-4z",
+  layers: "m3 8 9-5 9 5-9 5z M3 12l9 5 9-5 M3 16l9 5 9-5",
+  archive: "M4 9h16v11H4z M3 4h18v5H3z M9 13h6",
+};
+const icon = (name) =>
+  '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+  paths[name] +
+  '"/></svg>';
+const button = (action, label, cls = "subtle", id = "") =>
+  '<button type="button" class="' +
+  cls +
+  '" data-action="' +
+  action +
+  '" data-id="' +
+  esc(id) +
+  '">' +
+  esc(label) +
+  "</button>";
+const ib = (action, label, symbol, id = "", cls = "icon-button") =>
+  '<button type="button" class="' +
+  cls +
+  '" title="' +
+  esc(label) +
+  '" aria-label="' +
+  esc(label) +
+  '" data-action="' +
+  action +
+  '" data-id="' +
+  esc(id) +
+  '">' +
+  icon(symbol) +
+  "</button>";
+const opt = (v, label, selected) =>
+  '<option value="' + esc(v) + '"' + (v === selected ? " selected" : "") + ">" + esc(label) + "</option>";
+const field = (label, control) => '<label class="field">' + esc(label) + control + "</label>";
+const input = (name, value, type = "text", attrs = "") =>
+  '<input name="' + name + '" type="' + type + '" value="' + esc(value) + '" ' + attrs + ">";
+const select = (name, options) => '<select name="' + name + '">' + options + "</select>";
+const two = (a, b) => '<div class="two">' + a + b + "</div>";
+const hint = (text) => '<p class="hint">' + esc(text) + "</p>";
+const empty = (text) => '<p class="empty">' + esc(text) + "</p>";
+const tone = (c) => "var(--" + (D.colors.includes(c?.color) ? c.color : "pine") + ")";
+const dateText = (date, options) => new Date(date + "T12:00:00").toLocaleDateString("en-US", options);
+
+let workspace,
+  revision,
+  scope = "",
+  selectedDate = D.day(),
+  meetings = [],
+  calendarStatus = "Checking calendar…";
+const pageFromUrl = () => ({ "#calendar": "calendar", "#reports": "reports", "#vacation": "vacation", "#setup": "setup" })[location.hash] || "daily";
+let pageName = pageFromUrl();
+function navigatePage(name) {
+  if (name !== pageName) history.pushState(null, "", name === "daily" ? location.pathname + location.search : "#" + name);
+  pageName = name;
+}
+const timerPicks = new Map();
+let view = null,
+  saving = false,
+  pollSeq = 0,
+  noticeTimeout,
+  lastDay = D.day();
+const form = $("#form"),
+  dialog = $("#dialog");
+function notice(message) {
+  $("#notice").textContent = message;
+  clearTimeout(noticeTimeout);
+  noticeTimeout = setTimeout(() => {
+    $("#notice").textContent = "";
+  }, 5500);
+}
+async function load() {
+  const res = await fetch("/api/workspace");
+  if (!res.ok) throw Error("The local workspace could not be opened.");
+  ({ workspace, revision } = await res.json());
+}
+async function change(edit, message, after) {
+  if (saving) return;
+  saving = true;
+  try {
+    const next = structuredClone(workspace);
+    edit(next);
+    const res = await fetch("/api/workspace", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ revision, workspace: next }),
+    });
+    const result = await res.json();
+    if (!res.ok) {
+      if (res.status === 409) {
+        await load();
+        closeDialog();
+        render();
+        void checkCalendar();
+      }
+      throw Error(result.error || "Save failed. Try again.");
+    }
+    workspace = next;
+    revision = result.revision;
+    render();
+    after?.();
+    if (message) notice(message);
+  } catch (e) {
+    if (dialog.open) $("#form-error").textContent = e.message;
+    else notice(e.message);
+  } finally {
+    saving = false;
+  }
+}
+async function checkCalendar() {
+  const seq = ++pollSeq;
+  try {
+    const res = await fetch("/api/calendar");
+    const result = await res.json();
+    if (seq !== pollSeq) return;
+    if (!res.ok) throw Error(result.error);
+    meetings = result.events;
+    calendarStatus =
+      result.source +
+      " · Checked " +
+      new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  } catch (e) {
+    if (seq !== pollSeq) return;
+    meetings = [];
+    calendarStatus = e.message || "Calendar unavailable.";
+  }
+  if (workspace) {
+    renderMeetings();
+    renderEntries(workspace.entries.filter((e) => e.date === selectedDate && scoped(e.task)));
+    if (pageName === "calendar") renderCalendar();
+  }
+}
+const currentClient = () => workspace.clients.find((c) => c.id === scope);
+const scoped = (task) => !scope || D.context(workspace, task).client?.id === scope;
+const predictedTask = (m) => D.suggestedTask(workspace, m);
+function render() {
+  const s = workspace;
+  if (scope && (!currentClient() || currentClient().archived)) scope = "";
+  const client = currentClient(),
+    today = selectedDate === D.day();
+  const reporting = pageName === "reports", calendar = pageName === "calendar";
+  const vacation = pageName === "vacation", setup = pageName === "setup";
+  const showScope = pageName === "daily" || calendar;
+  $("#daily-page").hidden = pageName !== "daily";
+  $("#report-page").hidden = !reporting;
+  $("#calendar-page").hidden = !calendar;
+  $("#vacation-page").hidden = !vacation;
+  $("#setup-page").hidden = !setup;
+  for (const name of ["calendar", "daily", "reports", "vacation", "setup"]) {
+    const nav = $("#" + name + "-nav");
+    nav.classList.toggle("active", pageName === name);
+    nav.ariaCurrent = pageName === name ? "page" : null;
+  }
+  $("#all-clients").classList.toggle("active", showScope && !scope);
+  $(".date-btn").hidden = !showScope;
+  $("#clients").innerHTML = s.clients
+    .filter((c) => !c.archived)
+    .map(
+      (c) =>
+        '<button class="nav-row ' +
+        (showScope && scope === c.id ? "active" : "") +
+        '" data-action="scope" data-id="' +
+        esc(c.id) +
+        '"><i class="dot" style="background:' +
+        tone(c) +
+        '"></i><span>' +
+        esc(c.name) +
+        "</span></button>",
+    )
+    .join("");
+  if (setup) {
+    $("#crumb").textContent = "Workspace setup";
+    return;
+  }
+  if (vacation) {
+    $("#crumb").textContent = "Vacation tracker";
+    return renderVacation();
+  }
+  if (reporting) {
+    $("#crumb").textContent = "Company reports";
+    renderCompanyOptions($("#report-client").value);
+    renderCompanyReport();
+    return;
+  }
+  placeDayPanels(calendar ? "calendar" : "daily");
+  $("#crumb").textContent = calendar ? "Calendar" : client?.name || "All clients";
+  $("#day-label").textContent = client ? "Client workspace" : "Daily workspace";
+  $("#title").textContent = client?.name || (today ? "Today" : dateText(selectedDate, { weekday: "long" }));
+  $("#date-label").textContent = dateText(selectedDate, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  if (calendar) {
+    renderCalendar();
+    renderTimer(s, today ? client : null);
+    tick();
+    renderMeetings();
+    renderEntries(s.entries.filter((e) => e.date === selectedDate && scoped(e.task)));
+    return;
+  }
+  $("#scope-details").textContent = client
+    ? s.engagements
+        .filter((e) => e.client === scope && !e.archived)
+        .map((e) => {
+          const used = s.entries
+            .filter(
+              (x) =>
+                x.date.slice(0, 7) === selectedDate.slice(0, 7) &&
+                D.context(s, x.task).engagement?.id === e.id,
+            )
+            .reduce((n, x) => n + x.minutes, 0);
+          return e.name + " · " + D.hours(used) + (e.budget ? " of " + e.budget + "h" : "") + " this month";
+        })
+        .join("  /  ")
+    : "";
+  const daily = s.entries.filter((e) => e.date === selectedDate);
+  const total = daily.reduce((n, e) => n + e.minutes, 0),
+    target = s.settings.target;
+  $("#coverage-title").textContent = scope ? "Daily coverage · all clients" : "Daily coverage";
+  $("#recorded").textContent = D.hours(total);
+  $("#target").textContent = D.hours(target) + " target";
+  $("#remaining").textContent =
+    total > target ? D.hours(total - target) + " over target" : D.hours(target - total) + " remaining";
+  const totals = s.clients
+    .map((c) => ({
+      c,
+      mins: daily.filter((e) => D.context(s, e.task).client?.id === c.id).reduce((n, e) => n + e.minutes, 0),
+    }))
+    .filter((x) => x.mins > 0);
+  $("#bar").innerHTML = totals
+    .map(
+      (x) =>
+        '<i style="background:' +
+        tone(x.c) +
+        ";width:" +
+        (x.mins / Math.max(total, target)) * 100 +
+        '%"></i>',
+    )
+    .join("");
+  $("#bar").setAttribute("aria-label", D.hours(total) + " of " + D.hours(target) + " recorded");
+  $("#legend").innerHTML =
+    totals
+      .map((x) => '<span><i style="background:' + tone(x.c) + '"></i>' + esc(x.c.name) + "</span>")
+      .join("") + (total < target ? '<span><i style="border:1px solid #91ad9c"></i>Unlogged</span>' : "");
+  const pins = D.activeTasks(s).filter((t) => t.pinned && scoped(t.id));
+  $("#pins").innerHTML =
+    pins
+      .map((t) => {
+        const c = D.context(s, t.id).client,
+          running = s.timer?.task === t.id;
+        return (
+          '<div class="task-row"><div class="task-left"><div class="task-tile" style="--tone:' +
+          tone(c) +
+          '">' +
+          icon("layers") +
+          '</div><div class="row-block"><strong>' +
+          esc(t.name) +
+          "</strong><small>" +
+          esc(c.name) +
+          "</small></div></div>" +
+          ib(
+            running ? "stop" : "start",
+            (running ? "Stop " : "Start ") + t.name,
+            running ? "stop" : "play",
+            t.id,
+            "play",
+          ) +
+          "</div>"
+        );
+      })
+      .join("") || empty("Pin a task in Manage to start it here.");
+  renderTimer(s, client);
+  $("#quick-entry").className = client ? "subtle" : "primary";
+  tick();
+  renderMeetings();
+  renderEntries(daily.filter((e) => scoped(e.task)));
+}
+function renderTimer(s, client) {
+  const running = s.timer && D.context(s, s.timer.task);
+  let html = "";
+  if (running) {
+    html =
+      '<div class="timer-live"><i class="running-dot"></i><div class="row-block"><strong>' +
+      esc(running.client.name) +
+      "</strong><small>" +
+      esc(running.task.name) +
+      '</small></div><span class="timer-clock"></span>' +
+      button("stop", "End timer", "primary") +
+      "</div>";
+  }
+  if (client && running?.client.id !== client.id) {
+    const { tasks, preferred } = D.clientTimerTasks(s, client.id);
+    const picked = tasks.find((t) => t.id === timerPicks.get(client.id)) || preferred;
+    const label = (t) => D.context(s, t.id).engagement.name + " / " + t.name;
+    const control =
+      tasks.length > 1
+        ? '<select id="timer-task" aria-label="Timer task">' +
+          tasks.map((t) => opt(t.id, label(t), picked.id)).join("") +
+          "</select>"
+        : '<span class="timer-task-name">' + esc(picked ? label(picked) : "General work") + "</span>";
+    html +=
+      '<div class="timer-ready"><div class="timer-choice"><strong>Task</strong>' +
+      control +
+      "</div>" +
+      button("start-client", running ? "Switch timer" : "Start timer", "primary", client.id) +
+      "</div>";
+  }
+  $("#timer").innerHTML = html;
+}
+function tick() {
+  if (!workspace?.timer || !$(".timer-clock")) return;
+  const seconds = Math.max(0, Math.floor((Date.now() - workspace.timer.started) / 1000));
+  $(".timer-clock").textContent = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map((v) => String(v).padStart(2, "0"))
+    .join(":");
+}
+function renderMeetings() {
+  const s = workspace;
+  const rows = D.pendingMeetings(s, meetings, scope)
+    .filter((m) => m.date === selectedDate)
+    .sort((a, b) => a.start.localeCompare(b.start));
+  $("#meetings").innerHTML =
+    rows
+      .map((m) => {
+        const ready = D.stamp(m.date, m.end) <= Date.now();
+        return (
+          '<div class="meeting-row"><div class="row-block"><strong>' +
+          esc(m.title) +
+          "</strong><small>" +
+          esc(
+            m.start + "–" + m.end + " · " + (D.context(s, predictedTask(m)).client?.name || "Choose client"),
+          ) +
+          "</small></div>" +
+          (ready ? button("review", "Review", "review", m.id) : '<span class="muted">Upcoming</span>') +
+          "</div>"
+        );
+      })
+      .join("") || empty("No meetings to review for this selection.");
+  $("#calendar-status").textContent = calendarStatus;
+}
+function renderEntries(rows) {
+  $("#entry-count").textContent = rows.length + (rows.length === 1 ? " entry" : " entries");
+  if (!rows.length) {
+    $("#entries").innerHTML = empty("Your saved time will appear here.");
+    return;
+  }
+  $("#entries").innerHTML =
+    '<table><thead><tr><th>Task / note</th><th>Client</th><th class="source-col">Source</th><th>Duration</th></tr></thead><tbody>' +
+    [...rows]
+      .reverse()
+      .map((e) => {
+        const { task, client } = D.context(workspace, e.task);
+        const changed = (e.refs || []).some((ref) => {
+          const m = meetings.find((x) => x.id === ref.id);
+          return m && D.fingerprint(m) !== ref.fingerprint;
+        });
+        return (
+          '<tr><td><div class="row-block"><strong>' +
+          esc(task.name) +
+          "</strong><small" +
+          (changed ? ' class="warning"' : "") +
+          ">" +
+          esc(
+            changed
+              ? "Calendar changed since confirmation"
+              : e.note || (e.start != null ? D.clock(e.start) + "–" + D.clock(e.end) : "Duration entry"),
+          ) +
+          '</small></div></td><td><span class="client-tag"><i style="background:' +
+          tone(client) +
+          '"></i>' +
+          esc(client.name) +
+          '</span></td><td class="source-col muted">' +
+          esc(e.source) +
+          '</td><td><button class="entry-edit duration" data-action="edit" data-id="' +
+          esc(e.id) +
+          '" aria-label="Edit ' +
+          esc(task.name) +
+          ' entry">' +
+          esc(D.hours(e.minutes)) +
+          icon("edit") +
+          "</button>" +
+          (pageName === "calendar" ? button("cal-copy", "Copy", "text-button calendar-entry-copy", e.id) : "") +
+          "</td></tr>"
+        );
+      })
+      .join("") +
+    "</tbody></table>";
+}
+function closeDialog() {
+  dialog.close();
+  view = null;
+}
+function modal(type, title, html, submitText, extra = "") {
+  view = { type };
+  $("#dialog-title").textContent = title;
+  $("#fields").innerHTML = html;
+  $("#form-error").textContent = "";
+  $("#actions").innerHTML =
+    extra +
+    button("close", submitText ? "Cancel" : "Done") +
+    (submitText ? '<button type="submit" class="primary">' + esc(submitText) + "</button>" : "");
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+}
+function settings() {
+  const s = workspace.settings;
+  modal(
+    "settings",
+    "Workspace settings",
+    field("Daily time target", input("target", D.hours(s.target), "text", 'required placeholder="7h 30m"')) +
+      field(
+        "Open the workspace to",
+        select(
+          "home",
+          opt("", "All clients", s.home) +
+            workspace.clients
+              .filter((c) => !c.archived)
+              .map((c) => opt(c.id, c.name, s.home))
+              .join(""),
+        ),
+      ) +
+      field(
+        "Calendar source",
+        select(
+          "outlook",
+          opt("sample", "Sample calendar", s.outlook ? "" : "sample") +
+            opt("outlook", "Classic Outlook on this PC", s.outlook ? "outlook" : ""),
+        ),
+      ) +
+      hint(
+        "Outlook reads your default calendar when this workspace opens and every minute while it is open. Completed meetings stay in review until you confirm them. Requires a signed-in classic Outlook profile on Windows.",
+      ),
+    "Save settings",
+  );
+}
+function catalog() {
+  const s = workspace;
+  let html =
+    '<div class="manage-add">' +
+    button("client-new", "+ Client") +
+    button("engagement-new", "+ Engagement") +
+    button("task-new", "+ Task") +
+    "</div>";
+  for (const c of s.clients.filter((c) => !c.archived && (pageName === "setup" || !scope || scope === c.id))) {
+    html +=
+      '<h3 class="manage-group">' +
+      esc(c.name) +
+      " " +
+      ib("client-edit", "Edit " + c.name, "edit", c.id) +
+      "</h3>";
+    for (const e of s.engagements.filter((e) => !e.archived && e.client === c.id)) {
+      html +=
+        '<p class="manage-group muted">' +
+        esc(e.name) +
+        " " +
+        ib("engagement-edit", "Edit " + e.name, "edit", e.id) +
+        "</p>";
+      for (const t of s.tasks.filter((t) => !t.archived && t.engagement === e.id)) {
+        html +=
+          '<div class="manage-row"><span>' +
+          esc(t.name) +
+          '</span><div class="manage-actions">' +
+          button("pin", t.pinned ? "Unpin" : "Pin", "text-button", t.id) +
+          ib("task-edit", "Edit " + t.name, "edit", t.id) +
+          "</div></div>";
+      }
+    }
+  }
+  modal("catalog", "Clients and tasks", html, null);
+}
+const entityKey = { client: "clients", engagement: "engagements", task: "tasks" };
+function entity(kind, id) {
+  const s = workspace,
+    editing = s[entityKey[kind]].find((x) => x.id === id),
+    item = editing || {};
+  const name = kind === "client" ? "client" : kind === "task" ? "task" : "engagement";
+  let html = field(
+    name[0].toUpperCase() + name.slice(1) + " name",
+    input("name", item.name, "text", 'required maxlength="90" autofocus'),
+  );
+  if (kind === "client")
+    html += field(
+      "Client colour",
+      select(
+        "color",
+        D.colors
+          .map((v) =>
+            opt(
+              v,
+              v[0].toUpperCase() + v.slice(1),
+              item.color || D.colors[s.clients.length % D.colors.length],
+            ),
+          )
+          .join(""),
+      ),
+    );
+  if (kind === "engagement") {
+    const list = s.clients.filter((c) => !c.archived && (!editing || c.id === editing.client));
+    html +=
+      field("Client", select("client", list.map((c) => opt(c.id, c.name, item.client || scope)).join(""))) +
+      field(
+        "Monthly hours budget",
+        input("budget", item.budget ?? 0, "number", 'min="0" max="744" step="0.25"'),
+      ) +
+      field(
+        "Custom entry field (optional)",
+        input("field", item.field, "text", 'maxlength="70" placeholder="e.g. Site code"'),
+      ) +
+      '<label class="check"><input type="checkbox" name="billable" ' +
+      (item.billable !== false ? "checked" : "") +
+      ">Billable by default</label>";
+  }
+  if (kind === "task") {
+    const list = s.engagements.filter(
+      (e) =>
+        !e.archived &&
+        s.clients.some((c) => c.id === e.client && !c.archived) &&
+        (!editing || e.id === editing.engagement),
+    );
+    const preferred = item.engagement || list.find((e) => e.client === scope)?.id;
+    html +=
+      field(
+        "Engagement",
+        select(
+          "engagement",
+          list
+            .map((e) => opt(e.id, s.clients.find((c) => c.id === e.client).name + " / " + e.name, preferred))
+            .join(""),
+        ),
+      ) +
+      '<label class="check"><input type="checkbox" name="pinned" ' +
+      (item.pinned !== false ? "checked" : "") +
+      ">Pin to Today</label>";
+  }
+  modal(
+    "entity",
+    (editing ? "Edit " : "Add ") + name,
+    html,
+    editing ? "Save changes" : "Add " + name,
+    editing ? button("archive", "Archive", "danger-text", id) : "",
+  );
+  Object.assign(view, { kind, id });
+}
+function saveEntity(s, data) {
+  const { kind, id } = view,
+    list = s[entityKey[kind]],
+    existing = list.find((x) => x.id === id);
+  const name = data.name.trim();
+  if (!name) throw Error("Enter a name.");
+  const item = { ...(existing || {}), id: existing?.id || D.uid(), name };
+  if (kind === "client") item.color = data.color;
+  if (kind === "engagement") {
+    if (!data.client) throw Error("Create a client first.");
+    Object.assign(item, {
+      client: data.client,
+      field: data.field.trim(),
+      budget: Number(data.budget),
+      billable: !!data.billable,
+    });
+  }
+  if (kind === "task") {
+    if (!data.engagement) throw Error("Create an engagement first.");
+    Object.assign(item, { engagement: data.engagement, pinned: !!data.pinned });
+  }
+  if (
+    list.some(
+      (x) =>
+        x.id !== id &&
+        !x.archived &&
+        x.name.toLowerCase() === name.toLowerCase() &&
+        x.client === item.client &&
+        x.engagement === item.engagement,
+    )
+  )
+    throw Error("This name already exists here.");
+  if (existing) Object.assign(existing, item);
+  else list.push(item);
+  if (kind === "client" && !existing)
+    s.engagements.push({
+      id: D.uid(),
+      client: item.id,
+      name: "General",
+      budget: 0,
+      field: "",
+      billable: true,
+    });
+}
+
+function pickerFields(data, allowNew, originalTask) {
+  const s = workspace,
+    historical = D.context(s, originalTask);
+  const clients = s.clients.filter((c) => !c.archived || c.id === historical.client?.id);
+  const choices = (list, selected, label) =>
+    opt("", "Choose " + label, selected) +
+    list.map((item) => opt(item.id, item.name, selected)).join("") +
+    (allowNew ? opt("@new", "+ New " + label, selected) : "");
+  const engagements = s.engagements.filter(
+    (e) => e.client === data.client && (!e.archived || e.id === historical.engagement?.id),
+  );
+  const tasks = s.tasks.filter(
+    (t) => t.engagement === data.engagement && (!t.archived || t.id === historical.task?.id),
+  );
+  let html = field("Client", select("client", choices(clients, data.client, "client")));
+  if (data.client === "@new")
+    html += field("New client name", input("newClient", data.newClient, "text", 'required maxlength="90"'));
+  if (data.client && data.client !== "@new")
+    html += field("Engagement", select("engagement", choices(engagements, data.engagement, "engagement")));
+  if (data.engagement === "@new" || data.client === "@new")
+    html += field(
+      "New engagement name",
+      input("newEngagement", data.newEngagement ?? "General", "text", 'required maxlength="90"'),
+    );
+  if (data.engagement && data.engagement !== "@new" && data.client !== "@new")
+    html += field("Task", select("task", choices(tasks, data.task, "task")));
+  if (data.task === "@new" || data.engagement === "@new" || data.client === "@new")
+    html += field("New task name", input("newTask", data.newTask, "text", 'required maxlength="90"'));
+  return html;
+}
+function resolveTask(s, data) {
+  let client = s.clients.find((c) => c.id === data.client);
+  let engagement = s.engagements.find((e) => e.id === data.engagement && e.client === client?.id);
+  let task = s.tasks.find((t) => t.id === data.task && t.engagement === engagement?.id);
+  function add(list, text, props, peers) {
+    const name = String(text || "").trim();
+    if (!name) throw Error("Complete the new client, engagement and task names.");
+    if (peers.some((x) => !x.archived && x.name.toLowerCase() === name.toLowerCase()))
+      throw Error("That name already exists. Choose it from the list.");
+    const item = { id: D.uid(), name, ...props };
+    list.push(item);
+    return item;
+  }
+  if (data.client === "@new")
+    client = add(
+      s.clients,
+      data.newClient,
+      { color: D.colors[s.clients.length % D.colors.length] },
+      s.clients,
+    );
+  if (!client) throw Error("Choose a client.");
+  if (data.engagement === "@new" || data.client === "@new")
+    engagement = add(
+      s.engagements,
+      data.newEngagement,
+      { client: client.id, budget: 0, billable: true, field: "" },
+      s.engagements.filter((e) => e.client === client.id),
+    );
+  if (!engagement) throw Error("Choose an engagement.");
+  if (data.task === "@new" || data.engagement === "@new" || data.client === "@new")
+    task = add(
+      s.tasks,
+      data.newTask,
+      { engagement: engagement.id, pinned: true },
+      s.tasks.filter((t) => t.engagement === engagement.id),
+    );
+  if (!task) throw Error("Choose a task.");
+  return task;
+}
+function formData() {
+  return Object.fromEntries(new FormData(form));
+}
+function defaultPick(task, fallbackClient) {
+  const ctx = D.context(workspace, task);
+  const client = ctx.client?.id || fallbackClient || "";
+  const engagement =
+    ctx.engagement?.id || workspace.engagements.find((e) => e.client === client && !e.archived)?.id || "";
+  return { client, engagement, task: ctx.task?.id || "" };
+}
+function entryDialog(id, copy) {
+  const e = copy || workspace.entries.find((x) => x.id === id);
+  const recent = [...workspace.entries]
+    .reverse()
+    .find((x) => scoped(x.task) && D.activeTasks(workspace).some((t) => t.id === x.task));
+  const starter = scope && D.clientTimerTasks(workspace, scope).preferred;
+  const picks = defaultPick(e?.task || recent?.task || starter?.id, scope);
+  const data = {
+    ...picks,
+    date: copy ? selectedDate : e?.date || selectedDate,
+    mode: e?.start != null ? "exact" : "duration",
+    minutes: e ? String(Math.round(e.minutes * 100) / 100) + "m" : "",
+    note: e?.note || "",
+    start: e?.start != null ? D.clock(e.start) : "09:00",
+    end: e?.end != null ? D.clock(e.end) : "10:00",
+    breakMinutes: e?.breakMinutes || 0,
+    billable: e
+      ? e.billable
+      : workspace.engagements.find((x) => x.id === picks.engagement)?.billable !== false,
+    custom: e?.custom || "",
+    vacationStatus: copy ? "Approved" : e?.vacationStatus || e?.original?.status || "Approved",
+  };
+  modal("entry", copy ? "Copy time entry" : e ? "Edit time entry" : "Quick entry", "", id ? "Save changes" : "Save entry");
+  Object.assign(view, { id, data, copy });
+  drawEntry();
+}
+function drawEntry() {
+  const d = view.data,
+    e = view.copy || workspace.entries.find((x) => x.id === view.id),
+    eng = workspace.engagements.find((x) => x.id === d.engagement);
+  const label = (e && D.context(workspace, e.task).engagement?.id === eng?.id && e.customLabel) || eng?.field;
+  $("#fields").innerHTML =
+    pickerFields(d, true, e?.task) +
+    two(
+      field("Date", input("date", d.date, "date", 'required max="' + D.day() + '"')),
+      field(
+        "Time entry",
+        select("mode", opt("duration", "Duration", d.mode) + opt("exact", "Start and end", d.mode)),
+      ),
+    ) +
+    (d.mode === "duration"
+      ? field("Duration", input("minutes", d.minutes, "text", 'required placeholder="25m or 1h 15m"'))
+      : two(
+          field("Start", input("start", d.start, "time", "required")),
+          field("End", input("end", d.end, "time", "required")),
+        ) +
+        field(
+          "Break in minutes",
+          input("breakMinutes", d.breakMinutes, "number", 'required min="0" max="1439"'),
+        )) +
+    field(
+      "Notes",
+      '<textarea name="note" maxlength="3000" placeholder="Outcome or work completed">' +
+        esc(d.note) +
+        "</textarea>",
+    ) +
+    (label ? field(label, input("custom", d.custom, "text", 'maxlength="250"')) : "") +
+    (D.timeOffType(workspace, e, d.task) === "Vacation" ? field("Vacation status",
+      select("vacationStatus", ["Approved", "Planned", "Taken", "Cancelled"].map(x => opt(x, x, d.vacationStatus)).join(""))) : "") +
+    '<label class="check"><input type="checkbox" name="billable"' +
+    (d.billable ? " checked" : "") +
+    ">Billable</label>" +
+    (e?.original && !view.copy
+      ? hint("Original tracker · " + [e.original.type, e.original.status, e.original.billingStatus].join(" · ") +
+          (e.original.manualGrossHours != null ? " · " + e.original.manualGrossHours + " gross hours in workbook" : ""))
+      : "");
+}
+function saveEntry(s, d) {
+  const task = resolveTask(s, d),
+    { engagement } = D.context(s, task.id);
+  const existing = s.entries.find((e) => e.id === view.id);
+  const template = existing || view.copy;
+  if (!/^\d{4}-\d\d-\d\d$/.test(d.date) || d.date > D.day()) throw Error("Choose today or an earlier date.");
+  let minutes = D.duration(d.minutes),
+    start = null,
+    end = null,
+    breakMinutes = 0;
+  if (d.mode === "exact") {
+    start = D.stamp(d.date, d.start);
+    end = D.stamp(d.date, d.end);
+    if (view.copy?.start != null) {
+      const copy = view.copy;
+      if (D.clock(copy.start) === d.start) start += copy.start % 60000;
+      if (D.clock(copy.end) === d.end) {
+        const endDate = D.day(copy.end) === copy.date ? d.date : D.shiftDate(d.date, 1);
+        end = D.stamp(endDate, d.end) + copy.end % 60000;
+      }
+    }
+    if (existing?.start != null && existing.date === d.date && D.clock(existing.start) === d.start)
+      start = existing.start;
+    if (existing?.end != null && existing.date === d.date && D.clock(existing.end) === d.end)
+      end = existing.end;
+    breakMinutes = Number(d.breakMinutes || 0);
+    minutes = (end - start) / 60000 - breakMinutes;
+    // Some workbook rows have an explicit duration that differs from the clock range.
+    if (template?.original && template.start != null && D.clock(template.start) === d.start &&
+        D.clock(template.end) === d.end)
+      minutes = template.minutes + template.breakMinutes - breakMinutes;
+    if (!Number.isFinite(minutes) || minutes <= 0 || breakMinutes < 0)
+      throw Error("End must follow start, with a break shorter than the work period.");
+    if (end > Date.now()) throw Error("Actual time must finish on or before now.");
+    const sameRange = existing && existing.start === start && existing.end === end;
+    if (!sameRange && (
+      s.entries.some(
+        (e) => e.id !== existing?.id && e.start != null && D.overlap(start, end, e.start, e.end),
+      ) ||
+      (s.timer && D.overlap(start, end, s.timer.started, Date.now()))
+    ))
+      throw Error("This range overlaps other recorded time. Adjust the times first.");
+  } else if (existing && existing.start == null && d.minutes === String(Math.round(existing.minutes * 100) / 100) + "m") {
+    minutes = existing.minutes;
+    breakMinutes = existing.breakMinutes;
+  }
+  if (minutes <= 0) throw Error("Enter a duration such as 25m or 1h 15m.");
+  const record = {
+    id: existing?.id || D.uid(),
+    task: task.id,
+    date: d.date,
+    minutes,
+    start,
+    end,
+    breakMinutes,
+    billable: !!d.billable,
+    note: d.note.trim(),
+    custom: d.custom || "",
+    customLabel:
+      (template && D.context(s, template.task).engagement?.id === engagement.id && template.customLabel) ||
+      engagement.field,
+    source: existing?.source || "Quick entry",
+    refs: existing?.refs || [],
+  };
+  const leaveType = D.timeOffType(s, existing, task.id);
+  if (leaveType || (existing && D.timeOffType(s, existing))) record.timeOffType = leaveType;
+  if (leaveType === "Vacation") record.vacationStatus = D.vacationStatuses.includes(d.vacationStatus) ? d.vacationStatus : "Approved";
+  if (existing) Object.assign(existing, record);
+  else s.entries.push(record);
+  return record.date;
+}
+function meetingDialog(id) {
+  const m = meetings.find((x) => x.id === id);
+  if (!m) return notice("This meeting is no longer in the calendar.");
+  const data = {
+    ...defaultPick(predictedTask(m), scope),
+    minutes: String((D.stamp(m.date, m.end) - D.stamp(m.date, m.start)) / 60000) + "m",
+    note: "",
+    link: "",
+  };
+  modal("meeting", "Review meeting", "", "Confirm time", button("dismiss", "Dismiss", "danger-text", id));
+  Object.assign(view, { id, meeting: m, data });
+  drawMeeting();
+}
+function drawMeeting() {
+  const { data: d, meeting: m } = view;
+  const a = D.stamp(m.date, m.start),
+    b = D.stamp(m.date, m.end);
+  const candidates = workspace.entries.filter((e) => e.start != null && D.overlap(a, b, e.start, e.end));
+  $("#fields").innerHTML =
+    '<p class="manage-group"><strong>' +
+    esc(m.title) +
+    "</strong></p>" +
+    hint(m.date + " · " + m.start + "–" + m.end + " · " + m.source) +
+    pickerFields(d, true) +
+    (candidates.length
+      ? field(
+          "Link to recorded time",
+          select(
+            "link",
+            opt("", "Choose overlapping entry", d.link) +
+              candidates
+                .map((e) => {
+                  const ctx = D.context(workspace, e.task);
+                  return opt(
+                    e.id,
+                    ctx.client.name + " / " + ctx.task.name + " · " + D.hours(e.minutes),
+                    d.link,
+                  );
+                })
+                .join(""),
+          ),
+        ) + hint("Linking keeps the recorded duration. Select an entry to use its client and task.")
+      : field("Actual duration", input("minutes", d.minutes, "text", "required"))) +
+    field(
+      "Decision or follow-up",
+      '<textarea name="note" maxlength="3000" placeholder="What came out of the meeting?">' +
+        esc(d.note) +
+        "</textarea>",
+    ) +
+    (m.series ? hint("The next occurrence will remember this client and task.") : "");
+}
+function captureFields() {
+  const d = view.data,
+    data = formData();
+  Object.assign(d, data);
+  if (view.type === "entry") d.billable = !!data.billable;
+}
+form.addEventListener("change", (event) => {
+  if (!["entry", "meeting"].includes(view?.type)) return;
+  const name = event.target.name;
+  if (!["client", "engagement", "task", "mode", "link"].includes(name)) return;
+  captureFields();
+  const d = view.data;
+  if (name === "client") {
+    const task = D.clientTimerTasks(workspace, d.client).preferred;
+    Object.assign(d, defaultPick(task?.id, d.client));
+    d.link = "";
+    d.custom = "";
+  }
+  if (name === "engagement") {
+    d.task = "";
+    d.link = "";
+    d.custom = "";
+  }
+  if (name === "client" || name === "engagement")
+    d.billable = workspace.engagements.find((e) => e.id === d.engagement)?.billable !== false;
+  if (name === "link" && d.link)
+    Object.assign(d, defaultPick(workspace.entries.find((e) => e.id === d.link).task));
+  if (view.type === "entry") drawEntry();
+  else drawMeeting();
+});
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!view || saving) return;
+  const data = formData();
+  if (view.type === "vacation-booking" || view.type === "vacation-allowance") return saveVacationForm(data);
+  if (view.type === "settings") {
+    const switched = workspace.settings.outlook !== (data.outlook === "outlook");
+    void change(
+      (s) => {
+        const target = D.duration(data.target);
+        if (!target) throw Error("Use a target between 1 minute and 24 hours.");
+        s.settings = { target, home: data.home, outlook: data.outlook === "outlook" };
+      },
+      "Settings saved.",
+      () => {
+        closeDialog();
+        if (switched) {
+          meetings = [];
+          calendarStatus = "Checking calendar…";
+          renderMeetings();
+        }
+        void checkCalendar();
+      },
+    );
+  } else if (view.type === "entity") void change((s) => saveEntity(s, data), "Saved.", catalog);
+  else if (view.type === "entry") {
+    let savedClient;
+    void change(
+      (s) => {
+        saveEntry(s, data);
+        const e = s.entries.find((x) => x.id === view.id) || s.entries.at(-1);
+        savedClient = D.context(s, e.task).client.id;
+      },
+      "Time entry saved.",
+      () => {
+        selectedDate = data.date;
+        if (scope) scope = savedClient;
+        closeDialog();
+        render();
+      },
+    );
+  } else if (view.type === "meeting") {
+    const snapshot = view.meeting;
+    void change(
+      (s) => {
+        const latest = meetings.find((m) => m.id === snapshot.id);
+        if (!latest || D.fingerprint(latest) !== D.fingerprint(snapshot))
+          throw Error("This meeting changed. Reopen it to review the latest details.");
+        const task = resolveTask(s, data);
+        D.reviewMeeting(
+          s,
+          latest,
+          { task: task.id, minutes: D.duration(data.minutes), note: data.note.trim() },
+          data.link,
+        );
+      },
+      "Meeting documented.",
+      closeDialog,
+    );
+  } else if (view.type === "date") {
+    selectedDate = data.date;
+    closeDialog();
+    render();
+  }
+});
+document.addEventListener("click", (event) => {
+  const b = event.target.closest("[data-action]");
+  if (!b || !workspace || saving) return;
+  const action = b.dataset.action,
+    id = b.dataset.id;
+  if (action === "menu") return $("#sidebar").classList.toggle("open");
+  if (action === "scope") {
+    if (pageName !== "calendar") navigatePage("daily");
+    copyEntryId = "";
+    scope = id;
+    $("#sidebar").classList.remove("open");
+    render();
+    return;
+  }
+  if (action === "calendar" || action === "vacation" || action === "setup") {
+    navigatePage(action);
+    $("#sidebar").classList.remove("open");
+    render();
+    if (action === "setup") $("#setup-title").focus();
+    return;
+  }
+  if (action.startsWith("cal-")) return calendarAction(action, id, b);
+  if (action === "vacation-new" || action === "vacation-edit") return vacationBookingDialog(id);
+  if (action === "vacation-allowance") return vacationAllowanceDialog();
+  if (action === "reports") {
+    copyEntryId = "";
+    openCompanyReports();
+    $("#sidebar").classList.remove("open");
+    return;
+  }
+  if (action === "daily") {
+    if (pageName === "reports") scope = $("#report-client").value;
+    navigatePage("daily");
+    copyEntryId = "";
+    $("#sidebar").classList.remove("open");
+    render();
+    return;
+  }
+  if (action === "report-company") {
+    $("#report-client").value = id;
+    return renderCompanyReport();
+  }
+  if (action === "report-month") {
+    setReportMonth(D.day());
+    return renderCompanyReport();
+  }
+  if (action === "report-all-dates") {
+    const dates = workspace.entries.map(e => e.date).sort();
+    if (dates.length) {
+      $("#report-from").value = dates[0];
+      $("#report-to").value = dates.at(-1);
+    }
+    return renderCompanyReport();
+  }
+  if (action === "report-excel" || action === "report-print") return void exportCompanyReport(action);
+  if (action === "close") return closeDialog();
+  if (action === "settings") return settings();
+  if (action === "catalog") return catalog();
+  if (action === "quick" || action === "edit") return entryDialog(id);
+  if (action === "review") return meetingDialog(id);
+  if (action === "refresh") {
+    calendarStatus = "Checking calendar…";
+    renderMeetings();
+    return void checkCalendar();
+  }
+  if (action === "date") {
+    modal(
+      "date",
+      "Workspace date",
+      field("Date", input("date", selectedDate, "date", "required")),
+      "View date",
+      button("today", "Today", "text-button"),
+    );
+    return;
+  }
+  if (action === "today") {
+    selectedDate = D.day();
+    closeDialog();
+    render();
+    return;
+  }
+  if (action === "start" || action === "start-client") {
+    const taskId = $("#timer-task")?.value;
+    return void change(
+      (s) => (action === "start-client" ? D.startClient(s, id, taskId) : D.start(s, id)),
+      "Timer started.",
+      () => {
+        if (action === "start-client") timerPicks.delete(id);
+        selectedDate = D.day();
+        render();
+      },
+    );
+  }
+  if (action === "stop") return void change((s) => D.stop(s), "Time recorded.");
+  if (action === "pin")
+    return void change(
+      (s) => {
+        const task = s.tasks.find((t) => t.id === id);
+        task.pinned = !task.pinned;
+      },
+      null,
+      catalog,
+    );
+  if (action === "dismiss")
+    return void change(
+      (s) => {
+        if (!s.ignored.includes(id)) s.ignored.push(id);
+      },
+      "Meeting dismissed.",
+      closeDialog,
+    );
+  if (action === "archive") {
+    const kind = view.kind;
+    if (!window.confirm("Archive this " + kind + "? Its existing time entries will remain available."))
+      return;
+    return void change(
+      (s) => {
+        const timer = D.context(s, s.timer?.task);
+        if (s.timer && timer[kind]?.id === id)
+          throw Error("Stop the running timer before archiving this item.");
+        s[entityKey[kind]].find((x) => x.id === id).archived = true;
+        if (kind === "client" && s.settings.home === id) s.settings.home = "";
+      },
+      "Archived.",
+      catalog,
+    );
+  }
+  if (/^(client|engagement|task)-(new|edit)$/.test(action)) return entity(action.split("-")[0], id);
+});
+document.addEventListener("change", (event) => {
+  if (event.target.id === "vacation-year") {
+    vacationYear = Number(event.target.value);
+    return renderVacation();
+  }
+  if (event.target.id === "timer-task") timerPicks.set(scope, event.target.value);
+  if (pageName === "reports" && event.target.closest(".report-filters")) renderCompanyReport();
+});
+window.addEventListener("hashchange", () => {
+  pageName = pageFromUrl();
+  if (!workspace) return;
+  copyEntryId = "";
+  if (dialog.open) closeDialog();
+  if (pageName === "reports") openCompanyReports();
+  else render();
+});
+dialog.addEventListener("close", () => {
+  if (!dialog.open) view = null;
+});
+document.querySelectorAll("[data-icon]").forEach((el) => {
+  el.innerHTML = icon(el.dataset.icon);
+});
+async function boot() {
+  try {
+    bindCalendarDrag();
+    await load();
+    if (workspace.originalTracker) {
+      $("#workspace-name").textContent = "Merged tracker";
+      document.title = "Daybook · Merged tracker";
+      $("#report-all-dates").hidden = false;
+      showOriginalRecords(workspace.originalTracker);
+    }
+    scope = workspace.settings.home;
+    if (pageName === "reports") openCompanyReports();
+    else render();
+    await checkCalendar();
+    setInterval(() => {
+      const today = D.day();
+      if (today !== lastDay) {
+        if (selectedDate === lastDay) selectedDate = today;
+        lastDay = today;
+        render();
+      }
+      tick();
+    }, 1000);
+    setInterval(checkCalendar, 60000);
+    document.addEventListener("visibilitychange", async () => {
+      if (document.hidden || saving || dialog.open) return;
+      try {
+        await load();
+        render();
+        void checkCalendar();
+      } catch (e) {
+        notice(e.message);
+      }
+    });
+  } catch (e) {
+    $("#title").textContent = "Workspace unavailable";
+    $("#scope-details").textContent = e.message;
+  }
+}
+void boot();

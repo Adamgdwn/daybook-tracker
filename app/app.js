@@ -345,20 +345,15 @@ function renderMeetings() {
     .sort((a, b) => a.start.localeCompare(b.start));
   $("#meetings").innerHTML =
     rows
-      .map((m) => {
-        const ready = D.stamp(m.date, m.end) <= Date.now();
-        return (
-          '<div class="meeting-row"><div class="row-block"><strong>' +
-          esc(m.title) +
-          "</strong><small>" +
-          esc(
-            m.start + "–" + m.end + " · " + (D.context(s, predictedTask(m)).client?.name || "Choose client"),
-          ) +
-          "</small></div>" +
-          (ready ? button("review", "Review", "review", m.id) : '<span class="muted">Upcoming</span>') +
-          "</div>"
-        );
-      })
+      .map((m) =>
+        '<div class="meeting-row"><div class="row-block"><strong>' +
+        esc(m.title) +
+        "</strong><small>" +
+        esc(m.start + "–" + m.end + " · " + (D.context(s, predictedTask(m)).client?.name || "Choose client")) +
+        "</small></div>" +
+        button("review", "Review", "review", m.id) +
+        "</div>",
+      )
       .join("") || empty("No meetings to review for this selection.");
   $("#calendar-status").textContent = calendarStatus;
 }
@@ -689,6 +684,12 @@ function defaultPick(task, fallbackClient) {
     ctx.engagement?.id || workspace.engagements.find((e) => e.client === client && !e.archived)?.id || "";
   return { client, engagement, task: ctx.task?.id || "" };
 }
+function moveEndDate(endDate, from, to) {
+  if (!endDate || endDate === from) return "";
+  if (!from || !to) return endDate;
+  const days = (Date.parse(endDate) - Date.parse(from)) / 86400000;
+  return D.shiftDate(to, days);
+}
 function entryDialog(id, copy) {
   const e = copy || workspace.entries.find((x) => x.id === id);
   const recent = [...workspace.entries]
@@ -696,9 +697,11 @@ function entryDialog(id, copy) {
     .find((x) => scoped(x.task) && D.activeTasks(workspace).some((t) => t.id === x.task));
   const starter = scope && D.clientTimerTasks(workspace, scope).preferred;
   const picks = defaultPick(e?.task || recent?.task || starter?.id, scope);
+  const date = copy ? selectedDate : e?.date || selectedDate;
   const data = {
     ...picks,
-    date: copy ? selectedDate : e?.date || selectedDate,
+    date,
+    endDate: e?.end != null ? moveEndDate(D.day(e.end), e.date, date) : "",
     mode: e?.start != null ? "exact" : "duration",
     minutes: e ? String(Math.round(e.minutes * 100) / 100) + "m" : "",
     note: e?.note || "",
@@ -725,7 +728,7 @@ function drawEntry() {
   $("#fields").innerHTML =
     pickerFields(d, true, e?.task) +
     two(
-      field("Date", input("date", d.date, "date", 'required max="' + D.day() + '"')),
+      field("Date", input("date", d.date, "date", "required")),
       field(
         "Time entry",
         select("mode", opt("duration", "Duration", d.mode) + opt("exact", "Start and end", d.mode)),
@@ -737,9 +740,9 @@ function drawEntry() {
           field("Start", input("start", d.start, "time", "required")),
           field("End", input("end", d.end, "time", "required")),
         ) +
-        field(
-          "Break in minutes",
-          input("breakMinutes", d.breakMinutes, "number", 'required min="0" max="1439"'),
+        two(
+          field("Break in minutes", input("breakMinutes", d.breakMinutes, "number", 'required min="0" step="any"')),
+          field("End date (if different)", input("endDate", d.endDate, "date")),
         )) +
     field(
       "Notes",
@@ -761,48 +764,39 @@ function drawEntry() {
           (e.original.manualGrossHours != null ? " · " + e.original.manualGrossHours + " gross hours in workbook" : ""))
       : "");
 }
+function entryTimestamp(date, clock, previous) {
+  const stamp = D.stamp(date, clock);
+  if (previous == null || D.clock(previous) !== clock) return stamp;
+  if (D.day(previous) === date) return previous;
+  // The form shows minutes, but timers can record fractions of a minute.
+  const time = new Date(previous);
+  return new Date(stamp).setSeconds(time.getSeconds(), time.getMilliseconds());
+}
 function saveEntry(s, d) {
   const task = resolveTask(s, d),
     { engagement } = D.context(s, task.id);
   const existing = s.entries.find((e) => e.id === view.id);
   const template = existing || view.copy;
-  if (!/^\d{4}-\d\d-\d\d$/.test(d.date) || d.date > D.day()) throw Error("Choose today or an earlier date.");
+  if (!/^\d{4}-\d\d-\d\d$/.test(d.date) || D.day(D.stamp(d.date, "12:00")) !== d.date)
+    throw Error("Choose a valid date.");
   let minutes = D.duration(d.minutes),
     start = null,
     end = null,
     breakMinutes = 0;
   if (d.mode === "exact") {
-    start = D.stamp(d.date, d.start);
-    end = D.stamp(d.date, d.end);
-    if (view.copy?.start != null) {
-      const copy = view.copy;
-      if (D.clock(copy.start) === d.start) start += copy.start % 60000;
-      if (D.clock(copy.end) === d.end) {
-        const endDate = D.day(copy.end) === copy.date ? d.date : D.shiftDate(d.date, 1);
-        end = D.stamp(endDate, d.end) + copy.end % 60000;
-      }
-    }
-    if (existing?.start != null && existing.date === d.date && D.clock(existing.start) === d.start)
-      start = existing.start;
-    if (existing?.end != null && existing.date === d.date && D.clock(existing.end) === d.end)
-      end = existing.end;
+    start = entryTimestamp(d.date, d.start, template?.start);
+    end = entryTimestamp(d.endDate || d.date, d.end, template?.end);
     breakMinutes = Number(d.breakMinutes || 0);
     minutes = (end - start) / 60000 - breakMinutes;
     // Some workbook rows have an explicit duration that differs from the clock range.
-    if (template?.original && template.start != null && D.clock(template.start) === d.start &&
-        D.clock(template.end) === d.end)
-      minutes = template.minutes + template.breakMinutes - breakMinutes;
+    if (template?.original && template.start != null) {
+      const originalEndDate = moveEndDate(D.day(template.end), template.date, d.date) || d.date;
+      if (D.clock(template.start) === d.start && D.clock(template.end) === d.end &&
+          originalEndDate === (d.endDate || d.date))
+        minutes = template.minutes + template.breakMinutes - breakMinutes;
+    }
     if (!Number.isFinite(minutes) || minutes <= 0 || breakMinutes < 0)
       throw Error("End must follow start, with a break shorter than the work period.");
-    if (end > Date.now()) throw Error("Actual time must finish on or before now.");
-    const sameRange = existing && existing.start === start && existing.end === end;
-    if (!sameRange && (
-      s.entries.some(
-        (e) => e.id !== existing?.id && e.start != null && D.overlap(start, end, e.start, e.end),
-      ) ||
-      (s.timer && D.overlap(start, end, s.timer.started, Date.now()))
-    ))
-      throw Error("This range overlaps other recorded time. Adjust the times first.");
   } else if (existing && existing.start == null && d.minutes === String(Math.round(existing.minutes * 100) / 100) + "m") {
     minutes = existing.minutes;
     breakMinutes = existing.breakMinutes;
@@ -862,7 +856,7 @@ function drawMeeting() {
           "Link to recorded time",
           select(
             "link",
-            opt("", "Choose overlapping entry", d.link) +
+            opt("", "Create a separate entry", d.link) +
               candidates
                 .map((e) => {
                   const ctx = D.context(workspace, e.task);
@@ -874,8 +868,9 @@ function drawMeeting() {
                 })
                 .join(""),
           ),
-        ) + hint("Linking keeps the recorded duration. Select an entry to use its client and task.")
-      : field("Actual duration", input("minutes", d.minutes, "text", "required"))) +
+        ) + hint("Linking uses the selected entry’s client, task and duration.")
+      : "") +
+    (d.link ? "" : field("Duration", input("minutes", d.minutes, "text", "required"))) +
     field(
       "Decision or follow-up",
       '<textarea name="note" maxlength="3000" placeholder="What came out of the meeting?">' +
@@ -893,6 +888,14 @@ function captureFields() {
 form.addEventListener("change", (event) => {
   if (!["entry", "meeting"].includes(view?.type)) return;
   const name = event.target.name;
+  if (view.type === "entry" && name === "date" && event.target.value) {
+    const endDate = form.elements.endDate;
+    const moved = moveEndDate(endDate ? endDate.value : view.data.endDate, view.data.date, event.target.value);
+    if (endDate) endDate.value = moved;
+    view.data.endDate = moved;
+    view.data.date = event.target.value;
+    return;
+  }
   if (!["client", "engagement", "task", "mode", "link", "billable"].includes(name)) return;
   captureFields();
   const d = view.data;
@@ -907,6 +910,7 @@ form.addEventListener("change", (event) => {
     d.link = "";
     d.custom = "";
   }
+  if (name === "task") d.link = "";
   if (name === "client" || name === "engagement")
     d.billable = workspace.engagements.find((e) => e.id === d.engagement)?.billable !== false;
   if (["client", "engagement", "billable"].includes(name)) d.billingStatus = "";
@@ -930,7 +934,7 @@ form.addEventListener("submit", (event) => {
     void change(
       (s) => {
         const target = D.duration(data.target);
-        if (!target) throw Error("Use a target between 1 minute and 24 hours.");
+        if (!target || target > 1440) throw Error("Use a target of up to 24 hours.");
         s.settings = { target, home: data.home, outlook: data.outlook === "outlook" };
       },
       "Settings saved.",

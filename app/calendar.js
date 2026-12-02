@@ -89,8 +89,6 @@ function renderCalendar() {
     [...totals].map(([client, minutes]) => '<span class="cal-subtotal"><i style="background:' + tone(client) + '"></i>' + esc(client.name + " " + D.hours(minutes)) + '</span>').join("");
   $("#agenda-date").textContent = dateText(selectedDate, weekdayDate);
   $("#agenda-hours").textContent = D.hours(days.get(selectedDate).minutes) + " recorded · " + (currentClient()?.name || "All clients");
-  $("#calendar-add").disabled = selectedDate > today;
-  $("#calendar-add").title = selectedDate > today ? "Time entries are available for today and earlier dates." : "";
   const copying = workspace.entries.find((e) => e.id === copyEntryId);
   $("#calendar-copy").hidden = !copying;
   if (copying) $("#calendar-copy").innerHTML = '<span>Choose a date to copy <strong>' +
@@ -101,10 +99,8 @@ function renderCalendar() {
 }
 
 function openCalendarCopy(id, date) {
-  if (date > D.day()) return notice("Choose today or an earlier day for a copy.");
   const entry = workspace.entries.find((e) => e.id === id);
-  if (!entry || !D.activeTasks(workspace).some((task) => task.id === entry.task))
-    return notice("Choose an entry with an active client and task to copy.");
+  if (!entry) return notice("This entry is no longer available to copy.");
   copyEntryId = "";
   selectedDate = date;
   render();
@@ -129,8 +125,7 @@ function calendarAction(action, id, el) {
     render();
     if (action === "cal-item") {
       if (el.dataset.kind === "recorded") return entryDialog(id);
-      const meeting = meetings.find((m) => m.id === id);
-      if (meeting && D.stamp(date, meeting.end) <= Date.now()) return meetingDialog(id);
+      return meetingDialog(id);
     }
     if (action !== "cal-day") $("#agenda-date").scrollIntoView({ block: "start" });
     return;
@@ -159,7 +154,7 @@ function bindCalendarDrag() {
   });
   grid.addEventListener("dragover", (event) => {
     const cell = event.target.closest("[data-cell-date]");
-    if (!dragged || !cell || cell.dataset.cellDate > D.day()) return;
+    if (!dragged || !cell) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "copy";
     cell.classList.add("drop-target");

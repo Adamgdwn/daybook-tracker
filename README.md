@@ -22,7 +22,7 @@ For everyday tracking, the [Daybook 0.3.0 desktop downloads](https://github.com/
 2. In the sidebar, open **Workspace setup → Add a client**. Enter a name, click **Add client**, then **Done**. Daybook creates a **General** engagement for you.
 3. Select your client in the sidebar. Click **Start timer** when you begin and **End timer** when you finish. Open **Calendar** and select today to see your saved entry.
 
-Already finished the work? Open **Quick entry**, choose or create a task, enter a duration such as `45m`, and add a note you’d like the client to see. Click **Save entry**.
+Use **Quick entry** to record hours for any date, including future work. Choose or create a task, enter a duration or start and end times, and click **Save entry**. Select its duration to revise it later.
 
 ## Track a day across clients
 
@@ -32,7 +32,7 @@ Pin tasks you repeat, such as design reviews or supplier interviews. Starting an
 
 ## Review your week
 
-Open **Calendar → Week**. The example shows **6h** across three clients. Select Wednesday, December 2 to see its four entries totaling **4h 15m**, including a 90-minute supplier interview. Filled dots mark recorded time. Hollow dots mark meetings you can review after they end.
+Open **Calendar → Week**. The example shows **6h** across three clients. Select Wednesday, December 2 to see its four entries totaling **4h 15m**, including a 90-minute supplier interview. Filled dots mark recorded time. Hollow dots mark meetings you can review in advance or afterward.
 
 ![Week of November 29–December 5, 2026 with daily totals and a color for each client. Wednesday, December 2 is selected, with four recorded entries and sample meetings.](docs/images/calendar-week.png)
 

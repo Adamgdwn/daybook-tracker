@@ -18,7 +18,7 @@ choose Edit allowance to enter your own entitlement and carry-forward.
 The meeting inbox starts with a sample calendar. To read your own meetings, select
 Workspace settings > Calendar source > Classic Outlook on this PC and save.
 This option uses the default calendar in your signed-in classic Outlook for Windows.
-Review a completed meeting before adding it to your time entries.
+Choose Review to record an upcoming or past meeting. You can edit its hours later.
 
 To keep a backup, open Workspace setup and choose Download backup. To move
 your work to another edition, open Workspace setup there, choose Restore

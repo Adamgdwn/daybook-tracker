@@ -50,7 +50,8 @@
     const hm = /^(\d+(?:\.\d+)?)\s*h(?:\s*(\d+)\s*m?)?$/.exec(s);
     const m = /^(\d+(?:\.\d+)?)\s*m?$/.exec(s);
     const n = hm ? Number(hm[1]) * 60 + Number(hm[2] || 0) : m ? Number(m[1]) : 0;
-    return n > 0 && n <= 1440 ? Math.round(n * 60) / 60 : 0;
+    const seconds = Math.round(n * 60);
+    return Number.isSafeInteger(seconds) && seconds > 0 ? seconds / 60 : 0;
   }
   function hours(mins) {
     if (mins > 0 && mins < 1) return "<1m";
@@ -265,32 +266,23 @@
     for (const entry of s.entries) for (const ref of entry.refs || []) handled.add(ref.id);
     return meetings.filter((m) => !handled.has(m.id) && (!scope || context(s, suggestedTask(s, m)).client?.id === scope));
   }
-  function reviewMeeting(s, m, fields, linkId, now = Date.now()) {
+  function reviewMeeting(s, m, fields, linkId) {
     if (meetEntry(s, m.id)) throw Error("This meeting already has a time entry.");
     const a = stamp(m.date, m.start),
       b = stamp(m.date, m.end);
-    if (!Number.isFinite(b) || b <= a || b > now) throw Error("Review this meeting after it ends.");
+    if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) throw Error("Choose a meeting with a valid time range.");
     if (!activeTasks(s).some((t) => t.id === fields.task)) throw Error("Choose a client and task.");
-    if (s.timer && overlap(a, b, s.timer.started, now))
-      throw Error("Stop the overlapping timer first, then link its time.");
-    const timed = s.entries.filter((e) => e.start != null && overlap(a, b, e.start, e.end));
     const ref = { id: m.id, fingerprint: fingerprint(m) };
     if (linkId) {
-      const entry = timed.find((e) => e.id === linkId && e.task === fields.task);
+      const entry = s.entries.find((e) => e.id === linkId && e.task === fields.task &&
+        e.start != null && overlap(a, b, e.start, e.end));
       if (!entry) throw Error("Choose an overlapping entry for the same task.");
       entry.refs = [...(entry.refs || []), ref];
       entry.note = [entry.note, m.title, fields.note].filter(Boolean).join("\n");
     } else {
-      if (timed.length) throw Error("Link the overlapping time or adjust that entry before confirming.");
-      if (!(fields.minutes > 0 && fields.minutes <= 1440)) throw Error("Enter a valid duration.");
       const end = a + Math.round(fields.minutes * 60000);
-      if (end > now || day(end - 1) !== m.date)
-        throw Error("Choose a duration ending today or earlier, within the meeting day.");
-      if (
-        s.entries.some((e) => e.start != null && overlap(a, end, e.start, e.end)) ||
-        (s.timer && overlap(a, end, s.timer.started, now))
-      )
-        throw Error("The adjusted duration overlaps other recorded time.");
+      if (!Number.isFinite(fields.minutes) || !Number.isFinite(new Date(end).getTime()) || end <= a)
+        throw Error("Enter a valid duration.");
       s.entries.push({
         id: uid(),
         task: fields.task,

@@ -33,13 +33,27 @@ async function check() {
     await page.reload();
     await page.getByRole("button", { name: "End timer" }).click();
     await page.locator("#entries").filter({ hasText: "General work" }).waitFor();
+    const futureDate = await page.evaluate(() => Daybook.shiftDate(Daybook.day(), 7));
+    await page.getByRole("button", { name: "Quick entry", exact: true }).click();
+    await page.getByLabel("Date", { exact: true }).fill(futureDate);
+    await page.getByLabel("Time entry", { exact: true }).selectOption("exact");
+    await page.getByLabel("Start", { exact: true }).fill("15:30");
+    await page.getByLabel("End", { exact: true }).fill("17:00");
+    await page.getByRole("button", { name: "Save entry", exact: true }).click();
+    await page.locator("#entries").filter({ hasText: "1h 30m" }).waitFor();
+    await page.locator("#entries [data-action=edit]").click();
+    await page.getByLabel("End", { exact: true }).fill("17:15");
+    await page.getByRole("button", { name: "Save changes", exact: true }).click();
+    await page.locator("#entries").filter({ hasText: "1h 45m" }).waitFor();
     await page.getByRole("button", { name: "Workspace setup" }).click();
     const downloading = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download backup" }).click();
     await (await downloading).saveAs(backup);
     const saved = JSON.parse(await fs.readFile(backup, "utf8")).workspace;
-    assert.equal(saved.entries.length, 1);
+    assert.equal(saved.entries.length, 2);
     assert.ok(saved.entries[0].minutes > 0);
+    assert.equal(saved.entries[1].date, futureDate);
+    assert.equal(saved.entries[1].minutes, 105);
     assert.deepEqual(networkRequests, []);
 
     const desktop = await browser.newPage();

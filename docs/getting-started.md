@@ -33,7 +33,7 @@ When you want more detail, return to **Workspace setup → Manage clients and ta
 ## Record and check a day
 
 - **Work in progress.** Select the client, choose a task, and press **Start timer**. Press **End timer** to save. A first timer can create a **General work** task for you. Starting a different task switches the timer at the same instant.
-- **Work you already finished.** Choose **Quick entry** and enter a duration such as `45m` or `2.5h`. Add a note you would recognize on a client report.
+- **Manual time entries.** Choose **Quick entry** and enter a duration such as `45m` or `2.5h`, or enter start and end times. You can record work in advance and edit it afterward. Reports count the hours on the entry date.
 - **Repeated work.** In **Calendar**, open the original date, choose **Copy** on an entry, then pick the destination day. Review the entry and save. Use **Month** or **Week** to check the result.
 - **Coverage.** Set your daily target in **Workspace settings**. The daily coverage bar shows the time already recorded across clients and how much of the target remains.
 
@@ -47,7 +47,7 @@ Select a date to read its **Time entries** beneath the grid. Filled dots mark ti
 
 The meeting inbox starts with sample events so you can try the workflow on every platform. For live meetings in the Windows desktop edition, open and sign in to **classic Outlook for Windows** with the profile you want to use. In Daybook, choose **Workspace settings → Calendar source → Classic Outlook on this PC** and save.
 
-Daybook reads eligible meetings from that profile’s default calendar over a window of seven days on either side of today. Open **All clients** to see unassigned meetings. After a meeting ends, choose **Review**, select its task, and confirm the time. If a timer already covered the meeting, stop it and link the meeting to the matching timed entry. The next occurrence in the same series will suggest the same task. This integration reads Outlook appointments. Saved timers and entries appear in Daybook’s own calendar.
+Daybook reads eligible meetings from that profile’s default calendar over a window of seven days on either side of today. Open **All clients** to see unassigned meetings. Choose **Review** on an upcoming or past meeting, select its task, and confirm the time. If another entry covers the same time, you can link the meeting to it or save a separate entry. The next occurrence in the same series will suggest the same task. This integration reads Outlook appointments. Saved timers and entries appear in Daybook’s own calendar.
 
 ## Export one company’s report
 

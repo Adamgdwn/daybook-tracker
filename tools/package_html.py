@@ -15,9 +15,11 @@ def build(journal_demo=False):
     html = html.replace('<link rel="stylesheet" href="/styles.css" />', f"<style>{style}</style>")
     drawing = base64.b64encode((app / "writing-desk.png").read_bytes()).decode("ascii")
     html = html.replace('src="/writing-desk.png"', f'src="data:image/png;base64,{drawing}"')
+    icon = base64.b64encode((app / "daybook.png").read_bytes()).decode("ascii")
+    html = html.replace('href="/daybook.png"', f'href="data:image/png;base64,{icon}"')
     if journal_demo:
         html = html.replace("Personal workspace</strong>", "Sample workspace</strong>")
-        html = html.replace("<title>Daybook · Engagement tracker", "<title>Daybook · Journal preview")
+        html = html.replace("<title>Daybook · Engagement tracker", "<title>Daybook · Sample workspace")
 
     def embedded(path):
         data = base64.b64encode(path.read_bytes()).decode("ascii")
@@ -36,7 +38,7 @@ def build(journal_demo=False):
     html = re.sub(r'<script defer src="/([\w.-]+)"></script>', script, html)
     notices = "\n\n".join((ROOT / name).read_text(encoding="utf-8") for name in ["LICENSE", "licenses/SheetJS.txt"])
     html = html.replace("</body>", f'<template id="licenses"><pre>{escape(notices)}</pre></template>\n</body>')
-    out = ROOT / "dist" / ("Daybook Journal Preview.html" if journal_demo else "Daybook.html")
+    out = ROOT / "dist" / ("Daybook-Demo.html" if journal_demo else "Daybook.html")
     out.parent.mkdir(exist_ok=True)
     out.write_text(html, encoding="utf-8")
     return out

@@ -178,9 +178,12 @@
     const planned = sum(vacationPlanned), taken = sum(vacationTaken);
     return { entitlement, carry, planned, taken, remaining: entitlement + carry - planned - taken, rows };
   }
+  function billingStatus(entry) {
+    return entry.billingStatus || entry.original?.billingStatus || (entry.billable ? "Unbilled" : "Not billable");
+  }
   function companyReport(s, clientId, from, through) {
     const groups = new Map();
-    const emptyGroup = (client) => ({ client, minutes: 0, billable: 0, count: 0 });
+    const emptyGroup = (client) => ({ client, minutes: 0, billable: 0, unbilled: 0, count: 0 });
     if (!clientId) {
       for (const client of s.clients) {
         if (!client.archived) groups.set(client.id, emptyGroup(client));
@@ -188,13 +191,16 @@
     }
     const rows = [];
     let minutes = 0,
-      billable = 0;
+      billable = 0, unbilled = 0;
     for (const entry of s.entries) {
       if (entry.date < from || entry.date > through) continue;
       const { client, engagement, task } = context(s, entry.task);
       if (!client || (clientId && client.id !== clientId)) continue;
       const billed = entry.billable ? entry.minutes : 0;
       const group = groups.get(client.id) || emptyGroup(client);
+      const outstanding = billingStatus(entry) === "Unbilled" ? billed : 0;
+      group.unbilled += outstanding;
+      unbilled += outstanding;
       group.minutes += entry.minutes;
       group.billable += billed;
       group.count++;
@@ -211,6 +217,7 @@
       rows,
       minutes,
       billable,
+      unbilled,
     };
   }
   function stop(s, end = Date.now()) {
@@ -318,6 +325,7 @@
     activeTasks,
     clientTimerTasks,
     startClient,
+    billingStatus,
     companyReport,
     vacationBalance,
     vacationBookings,

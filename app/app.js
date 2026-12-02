@@ -708,10 +708,12 @@ function entryDialog(id, copy) {
     billable: e
       ? e.billable
       : workspace.engagements.find((x) => x.id === picks.engagement)?.billable !== false,
+    billingStatus: e && !copy ? D.billingStatus(e) : "",
     custom: e?.custom || "",
     vacationStatus: copy ? "Approved" : e?.vacationStatus || e?.original?.status || "Approved",
   };
-  modal("entry", copy ? "Copy time entry" : e ? "Edit time entry" : "Quick entry", "", id ? "Save changes" : "Save entry");
+  modal("entry", copy ? "Copy time entry" : e ? "Edit time entry" : "Quick entry", "", id ? "Save changes" : "Save entry",
+    id ? button("delete-entry", "Delete entry", "danger-text", id) : "");
   Object.assign(view, { id, data, copy });
   drawEntry();
 }
@@ -751,6 +753,9 @@ function drawEntry() {
     '<label class="check"><input type="checkbox" name="billable"' +
     (d.billable ? " checked" : "") +
     ">Billable</label>" +
+    field("Billing status", select("billingStatus", (d.billable ? ["Unbilled", "Billed", "Not tracked"] :
+      ["Not billable", "Not tracked"]).map(status => opt(status, status,
+        d.billingStatus || (d.billable ? "Unbilled" : "Not billable"))).join(""))) +
     (e?.original && !view.copy
       ? hint("Original tracker · " + [e.original.type, e.original.status, e.original.billingStatus].join(" · ") +
           (e.original.manualGrossHours != null ? " · " + e.original.manualGrossHours + " gross hours in workbook" : ""))
@@ -812,6 +817,7 @@ function saveEntry(s, d) {
     end,
     breakMinutes,
     billable: !!d.billable,
+    billingStatus: d.billingStatus,
     note: d.note.trim(),
     custom: d.custom || "",
     customLabel:
@@ -887,7 +893,7 @@ function captureFields() {
 form.addEventListener("change", (event) => {
   if (!["entry", "meeting"].includes(view?.type)) return;
   const name = event.target.name;
-  if (!["client", "engagement", "task", "mode", "link"].includes(name)) return;
+  if (!["client", "engagement", "task", "mode", "link", "billable"].includes(name)) return;
   captureFields();
   const d = view.data;
   if (name === "client") {
@@ -903,6 +909,7 @@ form.addEventListener("change", (event) => {
   }
   if (name === "client" || name === "engagement")
     d.billable = workspace.engagements.find((e) => e.id === d.engagement)?.billable !== false;
+  if (["client", "engagement", "billable"].includes(name)) d.billingStatus = "";
   if (name === "link" && d.link)
     Object.assign(d, defaultPick(workspace.entries.find((e) => e.id === d.link).task));
   if (view.type === "entry") drawEntry();
@@ -912,6 +919,10 @@ form.addEventListener("submit", (event) => {
   event.preventDefault();
   if (!view || saving) return;
   const data = formData();
+  if (view.type === "delete-entry") {
+    const id = view.id;
+    return change(s => { s.entries = s.entries.filter(entry => entry.id !== id); }, "Entry deleted.", closeDialog);
+  }
   if (view.type === "restore-backup") return persist(() => view.restored, "", () => location.reload());
   if (view.type === "vacation-booking" || view.type === "vacation-allowance") return saveVacationForm(data);
   if (view.type === "settings") {
@@ -1031,6 +1042,14 @@ document.addEventListener("click", (event) => {
   if (action === "report-excel" || action === "report-print") return void exportCompanyReport(action);
   if (action === "close") return closeDialog();
   if (action === "settings") return settings();
+  if (action === "delete-entry") {
+    const entry = workspace.entries.find(row => row.id === id);
+    if (!entry) return;
+    modal("delete-entry", "Delete this time entry?", hint(entry.date + " · " + D.hours(entry.minutes) + " · " +
+      D.context(workspace, entry.task).client.name) + hint("This removes the entry from the calendar and reports."), "Delete entry");
+    view.id = id;
+    return;
+  }
   if (action === "backup") return void downloadBackup();
   if (action === "restore") return $("#backup-file").click();
   if (action === "catalog") return catalog();
@@ -1137,8 +1156,8 @@ async function boot() {
       $("#storage-guide").textContent = "Your work saves in this browser profile. Download a backup before clearing browsing data, changing browsers, or moving the HTML file.";
     }
     if (workspace.originalTracker) {
-      $("#workspace-name").textContent = "Merged tracker";
-      document.title = "Daybook · Merged tracker";
+      $("#workspace-name").textContent = "Daybook";
+      document.title = "Daybook";
       $("#report-all-dates").hidden = false;
       showOriginalRecords(workspace.originalTracker);
     }

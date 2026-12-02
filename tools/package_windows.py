@@ -11,11 +11,11 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = "v24.20.0"
 NODE_SHA256 = "5c976096e04e5c2c1f091938926234cc9fbebfe9787ddd149351b3b0ecc707b5"
 FILES = (
-    "Open Daybook.cmd", "Getting started.txt", "LICENSE",
+    "Open Daybook.cmd", "Create desktop shortcut.cmd", "Daybook.ico", "Getting started.txt", "LICENSE",
     "licenses/SheetJS.txt", "licenses/Node.txt", "licenses/README.md",
     "app/app.js", "app/backup.js", "app/storage.js", "app/calendar.js", "app/model.js", "app/open.js",
     "app/read-calendar.ps1", "app/reports.js", "app/server.js",
-    "app/styles.css", "app/workspace.html", "app/writing-desk.png", "vendor/xlsx.full.min.js",
+    "app/daybook.png", "app/styles.css", "app/workspace.html", "app/writing-desk.png", "vendor/xlsx.full.min.js",
 )
 
 

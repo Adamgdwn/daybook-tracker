@@ -202,7 +202,7 @@ function renderCompanyReport() {
   if (client) {
     table = report.rows.length
       ? reportTable(
-          ["Date", "Engagement / task", "Work notes", "Time", "Billable"],
+          ["Date", "Engagement / task", "Work notes", "Time", "Billing status"],
           report.rows
             .map(
               ({ entry, engagement, task }) =>
@@ -217,7 +217,7 @@ function renderCompanyReport() {
                 "</td><td>" +
                 esc(D.hours(entry.minutes)) +
                 "</td><td>" +
-                (entry.billable ? "Yes" : "No") +
+                esc(D.billingStatus(entry)) +
                 "</td></tr>",
             )
             .join(""),
@@ -226,10 +226,10 @@ function renderCompanyReport() {
   } else {
     table = report.groups.length
       ? reportTable(
-          ["Company", "Entries", "Recorded", "Billable"],
+          ["Company", "Entries", "Recorded", "Billable", "Unbilled"],
           report.groups
             .map(
-              ({ client, minutes, billable, count }) =>
+              ({ client, minutes, billable, unbilled, count }) =>
                 "<tr><td>" +
                 button("report-company", client.name, "text-button", client.id) +
                 "</td><td>" +
@@ -237,7 +237,7 @@ function renderCompanyReport() {
                 "</td><td>" +
                 esc(D.hours(minutes)) +
                 "</td><td>" +
-                esc(D.hours(billable)) +
+                esc(D.hours(billable)) + "</td><td>" + esc(D.hours(unbilled)) +
                 "</td></tr>",
             )
             .join(""),
@@ -250,6 +250,7 @@ function renderCompanyReport() {
     '<div class="report-stats">' +
     metric("Recorded", report.minutes) +
     metric("Billable", report.billable) +
+    metric("Unbilled", report.unbilled) +
     metric("Non-billable", report.minutes - report.billable) +
     "</div>" +
     table +
@@ -306,6 +307,8 @@ async function exportCompanyReport(action) {
         "Recorded hours",
         "Billable hours",
         "Work notes",
+        "Billing status",
+        "Unbilled hours",
       ],
       ...report.rows.map(({ entry, engagement, task }) => [
         entry.date,
@@ -317,12 +320,14 @@ async function exportCompanyReport(action) {
         entry.minutes / 60,
         entry.billable ? entry.minutes / 60 : 0,
         reportNote(entry),
+        D.billingStatus(entry),
+        entry.billable && D.billingStatus(entry) === "Unbilled" ? entry.minutes / 60 : 0,
       ]),
-      ["Total", "", "", "", "", "", report.minutes / 60, report.billable / 60, ""],
+      ["Total", "", "", "", "", "", report.minutes / 60, report.billable / 60, "", "", report.unbilled / 60],
     ];
     const sheet = xlsx.utils.aoa_to_sheet(data);
-    sheet["!cols"] = [12, 25, 25, 8, 8, 16, 17, 17, 50].map((wch) => ({ wch }));
-    for (let row = 5; row <= data.length; row++) for (const col of ["G", "H"]) sheet[col + row].z = "0.00";
+    sheet["!cols"] = [12, 25, 25, 8, 8, 16, 17, 17, 50, 16, 17].map((wch) => ({ wch }));
+    for (let row = 5; row <= data.length; row++) for (const col of ["G", "H", "K"]) sheet[col + row].z = "0.00";
     const workbook = xlsx.utils.book_new();
     xlsx.utils.book_append_sheet(workbook, sheet, "Time report");
     const name = client.name.replace(/[<>:"/\\|?*\x00-\x1f]/g, "-").trim() || "Company";

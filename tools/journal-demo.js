@@ -1,8 +1,8 @@
 "use strict";
 
-// Loaded only by the journal preview. A distinct database keeps these examples separate.
+// Loaded only by the optional demo. A distinct database keeps these examples separate.
 globalThis.daybookDemo = {
-  database: "Daybook journal design preview",
+  database: "Daybook public sample workspace",
   seed() {
     const today = Daybook.day();
     const workspace = Daybook.seed();
@@ -38,7 +38,8 @@ globalThis.daybookDemo = {
     ];
     workspace.entries = entries.map(([offset, task, minutes, note], index) => ({
       id: "journal-entry-" + index, date: Daybook.shiftDate(today, offset), task,
-      minutes, note, billable: task !== "planning", start: null, end: null, source: "Manual", refs: [],
+      minutes, note, billable: task !== "planning" && offset !== -2,
+      billingStatus: offset === -9 ? "Billed" : undefined, start: null, end: null, source: "Manual", refs: [],
     }));
     return workspace;
   },

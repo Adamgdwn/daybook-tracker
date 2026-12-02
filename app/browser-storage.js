@@ -4,7 +4,7 @@
 let browserDatabase;
 function openBrowserDatabase() {
   if (!browserDatabase) browserDatabase = new Promise((resolve, reject) => {
-    const request = indexedDB.open("Daybook workspace", 1);
+    const request = indexedDB.open(globalThis.daybookDemo?.database || "Daybook workspace", 1);
     request.onupgradeneeded = () => request.result.createObjectStore("records");
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -26,7 +26,7 @@ async function browserRecord(revision, workspace) {
     const read = records.get("workspace");
     let result, failure;
     read.onsuccess = () => {
-      const current = read.result || { revision: 0, workspace: Daybook.seed() };
+      const current = read.result || { revision: 0, workspace: globalThis.daybookDemo?.seed() || Daybook.seed() };
       if (workspace === undefined) {
         if (!read.result) records.put(current, "workspace");
         result = current;

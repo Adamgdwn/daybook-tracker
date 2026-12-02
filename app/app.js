@@ -207,7 +207,7 @@ function render() {
   placeDayPanels(calendar ? "calendar" : "daily");
   $("#crumb").textContent = calendar ? "Calendar" : client?.name || "All clients";
   $("#day-label").textContent = client ? "Client workspace" : "Daily workspace";
-  $("#title").textContent = client?.name || (today ? "Today" : dateText(selectedDate, { weekday: "long" }));
+  $("#title").textContent = client?.name || dateText(selectedDate, { weekday: "long", month: "long", day: "numeric" });
   $("#date-label").textContent = dateText(selectedDate, {
     weekday: "short",
     month: "short",

@@ -15,7 +15,7 @@ FILES = (
     "licenses/SheetJS.txt", "licenses/Node.txt", "licenses/README.md",
     "app/app.js", "app/backup.js", "app/storage.js", "app/calendar.js", "app/model.js", "app/open.js",
     "app/read-calendar.ps1", "app/reports.js", "app/server.js",
-    "app/styles.css", "app/workspace.html", "vendor/xlsx.full.min.js",
+    "app/styles.css", "app/workspace.html", "app/writing-desk.png", "vendor/xlsx.full.min.js",
 )
 
 

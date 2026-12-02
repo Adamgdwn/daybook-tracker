@@ -21,6 +21,7 @@ const assets = {
   "/": ["workspace.html", "text/html"],
   "/app.js": ["app.js", "text/javascript"],
   "/styles.css": ["styles.css", "text/css"],
+  "/writing-desk.png": ["writing-desk.png", "image/png"],
   "/model.js": ["model.js", "text/javascript"],
   "/storage.js": ["storage.js", "text/javascript"],
   "/backup.js": ["backup.js", "text/javascript"],

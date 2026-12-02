@@ -2,13 +2,15 @@
 
 ## Open your own workspace
 
-1. On the [latest release](https://github.com/Adamgdwn/daybook-tracker/releases/latest), download **Daybook-Windows-x64.zip** under **Assets**.
-2. In File Explorer, right-click the ZIP, select **Extract All**, and open the extracted folder. Double-click **Open Daybook.cmd**. Keep the whole folder together.
-3. Your browser opens Daybook at `http://127.0.0.1:8777/`. Open the same launcher to return another day. The packaged app is for 64-bit Intel and AMD Windows PCs.
+1. On a 64-bit Intel or AMD Windows PC, [download Daybook for Windows](https://github.com/Adamgdwn/daybook-tracker/releases/latest/download/Daybook-Windows-x64.zip). The ZIP includes everything you need to run it.
+2. In File Explorer, right-click the ZIP and select **Extract All**. Open the extracted folder and double-click **Open Daybook.cmd**. If Windows hides file extensions, the launcher appears as **Open Daybook**.
+3. Your browser opens a new workspace with an empty client list. Keep the extracted folder together and use the same launcher to return. If the tab closes, reopen **Open Daybook.cmd**.
 
 ## Set up a client once
 
-Open **Workspace setup** just above **Workspace settings** in the sidebar. Choose **Add a client**, enter a name, save, and select **Done**. The client now has a **General** engagement. Use **Manage clients and tasks** to rename it, add a project as another engagement, or set a monthly hours budget, a billable default, and a custom field for entries. Pin a frequent task to put its timer on the daily workspace.
+Open **Workspace setup** just above **Workspace settings** in the sidebar. Choose **Add a client**, enter the name, click **Add client**, then **Done**. Select the new client in the sidebar to start timing. Daybook creates a **General** engagement, so you can record your first entry right away.
+
+When you want more detail, return to **Workspace setup → Manage clients and tasks**. You can rename a client, add a project as an engagement, or pin a frequent task to the daily workspace. An engagement can have its own monthly hours budget, billing default, and custom field for entries.
 
 ## Record and check a day
 
@@ -16,6 +18,12 @@ Open **Workspace setup** just above **Workspace settings** in the sidebar. Choos
 - **Work you already finished.** Choose **Quick entry** and enter a duration such as `45m` or `2.5h`. Add a note you would recognize on a client report.
 - **Repeated work.** In **Calendar**, open the original date, choose **Copy** on an entry, then pick the destination day. Review the entry and save. Use **Month** or **Week** to check the result.
 - **Coverage.** Set your daily target in **Workspace settings**. The daily coverage bar shows the time already recorded across clients and how much of the target remains.
+
+## Read the calendar
+
+Open **Calendar** in the sidebar. Choose **Week** to see each day’s entries and totals together, or **Month** to find a particular date. With **All clients** selected, the week shows a subtotal for each company. Select a client in the sidebar to see just their work.
+
+Select a date to read its **Time entries** beneath the grid. Filled dots mark time already recorded. Hollow dots mark meeting suggestions. In the [weekly calendar example](images/calendar-week.png), Wednesday’s two saved entries add up to 2h 30m. The three suggested meetings are still available for review.
 
 ## Turn a meeting into a time entry
 
@@ -25,7 +33,12 @@ Daybook reads eligible meetings from that profile’s default calendar over a wi
 
 ## Export one company’s report
 
-Open **Company reports**. Select the company, choose the first and last date, and review its hours and notes. **Download Excel** saves a spreadsheet. **Print / PDF** opens your browser’s print dialog, where you can choose **Save as PDF**. Send that exported file to the client. Use **All companies** for your own summary.
+1. Open **Company reports** in the sidebar. Under **Company**, select the client you’ll send the report to. **All companies** gives you an internal summary.
+2. Set **From** to the first day and **Through** to the last day you want included. For example, November 16 through November 29 covers two full weeks. The report updates when you finish changing a date.
+3. Check the company name, date range, work notes, and billable total. In the [two-week example](images/biweekly-company-report.png), Tidemark Studio logged 9h 30m. Two non-billable entries account for 1h 15m, leaving 8h 15m billable.
+4. Choose **Download Excel** for a spreadsheet. For a client copy like the one below, choose **Print / PDF**, select **Save as PDF** in your browser, and save the file. This example uses landscape orientation with browser headers and footers turned off.
+
+![Printable Tidemark Studio report for November 16–29. The page contains the company, dates, three totals, and seven dated entries with their work notes, durations, and billable status.](images/biweekly-print-preview.png)
 
 ## Record time off
 

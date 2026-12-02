@@ -12,6 +12,7 @@ async function running() {
   }
   const id = await response.json().catch(() => ({}));
   if (id.app !== "daybook-personal") throw Error("Another application is using local port 8777.");
+  if (id.release !== "0.2.0") throw Error("An earlier Daybook is running. Restart your computer, then open this copy.");
   return true;
 }
 
@@ -31,9 +32,10 @@ async function openDaybook() {
   }
   console.log("Daybook is ready at " + url);
   if (process.argv.includes("--check")) return;
-  const opener = spawn(path.join(process.env.SystemRoot, "System32", "rundll32.exe"), [
-    "url.dll,FileProtocolHandler", url,
-  ], { windowsHide: true, detached: true, stdio: "ignore" });
+  const command = process.platform === "win32"
+    ? [path.join(process.env.SystemRoot, "System32", "rundll32.exe"), "url.dll,FileProtocolHandler"]
+    : [process.platform === "darwin" ? "/usr/bin/open" : "xdg-open"];
+  const opener = spawn(command[0], [...command.slice(1), url], { windowsHide: true, detached: true, stdio: "ignore" });
   await new Promise((resolve, reject) => opener.once("spawn", resolve).once("error", reject));
   opener.unref();
 }

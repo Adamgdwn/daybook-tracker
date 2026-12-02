@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Daybook
+Comment=Track client time and prepare company reports
+Exec=/usr/bin/daybook
+Icon=daybook
+Terminal=false
+Categories=Office;

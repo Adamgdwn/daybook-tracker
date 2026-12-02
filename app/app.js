@@ -71,6 +71,7 @@ const dateText = (date, options) => new Date(date + "T12:00:00").toLocaleDateStr
 
 let workspace,
   revision,
+  outlookAvailable = false,
   scope = "",
   selectedDate = D.day(),
   meetings = [],
@@ -78,7 +79,7 @@ let workspace,
 const pageFromUrl = () => ({ "#calendar": "calendar", "#reports": "reports", "#vacation": "vacation", "#setup": "setup" })[location.hash] || "daily";
 let pageName = pageFromUrl();
 function navigatePage(name) {
-  if (name !== pageName) history.pushState(null, "", name === "daily" ? location.pathname + location.search : "#" + name);
+  if (name !== pageName) history.pushState(null, "", name === "daily" ? location.href.split("#")[0] : "#" + name);
   pageName = name;
 }
 const timerPicks = new Map();
@@ -97,37 +98,33 @@ function notice(message) {
   }, 5500);
 }
 async function load() {
-  const res = await fetch("/api/workspace");
-  if (!res.ok) throw Error("The local workspace could not be opened.");
-  ({ workspace, revision } = await res.json());
+  ({ workspace, revision, outlookAvailable = false } = await daybookStore.load());
 }
-async function change(edit, message, after) {
+function change(edit, message, after) {
+  return persist(() => {
+    const next = structuredClone(workspace);
+    edit(next);
+    return next;
+  }, message, after);
+}
+async function persist(makeNext, message, after) {
   if (saving) return;
   saving = true;
   try {
-    const next = structuredClone(workspace);
-    edit(next);
-    const res = await fetch("/api/workspace", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ revision, workspace: next }),
-    });
-    const result = await res.json();
-    if (!res.ok) {
-      if (res.status === 409) {
-        await load();
-        closeDialog();
-        render();
-        void checkCalendar();
-      }
-      throw Error(result.error || "Save failed. Try again.");
-    }
+    const next = makeNext();
+    const result = await daybookStore.save(revision, next);
     workspace = next;
     revision = result.revision;
     render();
     after?.();
     if (message) notice(message);
   } catch (e) {
+    if (e.status === 409) {
+      await load();
+      closeDialog();
+      render();
+      void checkCalendar();
+    }
     if (dialog.open) $("#form-error").textContent = e.message;
     else notice(e.message);
   } finally {
@@ -137,10 +134,8 @@ async function change(edit, message, after) {
 async function checkCalendar() {
   const seq = ++pollSeq;
   try {
-    const res = await fetch("/api/calendar");
-    const result = await res.json();
+    const result = await daybookStore.calendar(workspace);
     if (seq !== pollSeq) return;
-    if (!res.ok) throw Error(result.error);
     meetings = result.events;
     calendarStatus =
       result.source +
@@ -453,11 +448,11 @@ function settings() {
         select(
           "outlook",
           opt("sample", "Sample calendar", s.outlook ? "" : "sample") +
-            opt("outlook", "Classic Outlook on this PC", s.outlook ? "outlook" : ""),
+            (outlookAvailable ? opt("outlook", "Classic Outlook on this PC", s.outlook ? "outlook" : "") : ""),
         ),
       ) +
       hint(
-        "Outlook reads your default calendar when this workspace opens and every minute while it is open. Completed meetings stay in review until you confirm them. Requires a signed-in classic Outlook profile on Windows.",
+        outlookAvailable ? "Outlook reads your default calendar when this workspace opens and every minute while it is open. Requires a signed-in classic Outlook profile on Windows." : "This edition shows sample meeting suggestions. Your recorded entries appear on the calendar as you save them.",
       ),
     "Save settings",
   );
@@ -917,6 +912,7 @@ form.addEventListener("submit", (event) => {
   event.preventDefault();
   if (!view || saving) return;
   const data = formData();
+  if (view.type === "restore-backup") return persist(() => view.restored, "", () => location.reload());
   if (view.type === "vacation-booking" || view.type === "vacation-allowance") return saveVacationForm(data);
   if (view.type === "settings") {
     const switched = workspace.settings.outlook !== (data.outlook === "outlook");
@@ -1035,6 +1031,8 @@ document.addEventListener("click", (event) => {
   if (action === "report-excel" || action === "report-print") return void exportCompanyReport(action);
   if (action === "close") return closeDialog();
   if (action === "settings") return settings();
+  if (action === "backup") return void downloadBackup();
+  if (action === "restore") return $("#backup-file").click();
   if (action === "catalog") return catalog();
   if (action === "quick" || action === "edit") return entryDialog(id);
   if (action === "review") return meetingDialog(id);
@@ -1133,6 +1131,11 @@ async function boot() {
   try {
     bindCalendarDrag();
     await load();
+    $("#outlook-guide").hidden = !outlookAvailable;
+    if (daybookStore.browserOnly) {
+      $(".local small").textContent = "Saved in this browser";
+      $("#storage-guide").textContent = "Your work saves in this browser profile. Download a backup before clearing browsing data, changing browsers, or moving the HTML file.";
+    }
     if (workspace.originalTracker) {
       $("#workspace-name").textContent = "Merged tracker";
       document.title = "Daybook · Merged tracker";

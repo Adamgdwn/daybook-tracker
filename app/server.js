@@ -4,17 +4,26 @@ const path = require("node:path");
 const os = require("node:os");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
-const { day, seed, samples } = require("./model");
+const { seed, sampleCalendar } = require("./model");
 
 const run = promisify(execFile);
 const port = 8777;
-const dataDir = path.join(process.env.LOCALAPPDATA || os.homedir(), "Daybook", "workspace");
+const outlookAvailable = process.platform === "win32";
+function workspaceDirectory() {
+  if (outlookAvailable) return path.join(process.env.LOCALAPPDATA || os.homedir(), "Daybook", "workspace");
+  if (process.platform === "darwin") return path.join(os.homedir(), "Library", "Application Support", "Daybook", "workspace");
+  const xdg = process.env.XDG_DATA_HOME;
+  return path.join(xdg && path.isAbsolute(xdg) ? xdg : path.join(os.homedir(), ".local", "share"), "daybook", "workspace");
+}
+const dataDir = workspaceDirectory();
 const file = path.join(dataDir, "workspace.json");
 const assets = {
   "/": ["workspace.html", "text/html"],
   "/app.js": ["app.js", "text/javascript"],
   "/styles.css": ["styles.css", "text/css"],
   "/model.js": ["model.js", "text/javascript"],
+  "/storage.js": ["storage.js", "text/javascript"],
+  "/backup.js": ["backup.js", "text/javascript"],
   "/reports.js": ["reports.js", "text/javascript"],
   "/calendar.js": ["calendar.js", "text/javascript"],
   "/xlsx.js": ["../vendor/xlsx.full.min.js", "text/javascript"],
@@ -23,8 +32,8 @@ let pendingCalendar;
 let cache;
 
 function save(record) {
-  fs.mkdirSync(dataDir, { recursive: true });
-  fs.writeFileSync(file + ".tmp", JSON.stringify(record), "utf8");
+  fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(file + ".tmp", JSON.stringify(record), { encoding: "utf8", mode: 0o600 });
   fs.renameSync(file + ".tmp", file);
 }
 function load() {
@@ -36,23 +45,7 @@ function json(res, code, value) {
   res.end(JSON.stringify(value));
 }
 async function calendar(workspace) {
-  if (!workspace.settings.outlook) {
-    const weeklyDay = new Date(workspace.sampleDay + "T12:00:00").getDay();
-    const events = [];
-    for (let offset = -7; offset <= 7; offset++) {
-      const date = new Date();
-      date.setDate(date.getDate() + offset);
-      const key = day(date);
-      if (key < workspace.sampleDay) continue;
-      const weekday = date.getDay();
-      for (const event of samples(key, workspace.rules)) {
-        if (weekday === weeklyDay || (weekday > 0 && weekday < 6 && event.series === "sample/operations"))
-          events.push(event);
-      }
-    }
-    return { source: "Sample calendar", events };
-  }
-  if (process.platform !== "win32") throw Error("Classic Outlook calendar checks require Windows.");
+  if (!outlookAvailable || !workspace.settings.outlook) return sampleCalendar(workspace);
   if (cache && Date.now() - cache.time < 45000) return cache.value;
   if (!pendingCalendar) {
     pendingCalendar = run(
@@ -83,8 +76,8 @@ http
       )
         return json(res, 403, { error: "Local access only." });
       const route = new URL(req.url, "http://" + host).pathname;
-      if (route === "/api/identity" && req.method === "GET") return json(res, 200, { app: "daybook-personal" });
-      if (route === "/api/workspace" && req.method === "GET") return json(res, 200, load());
+      if (route === "/api/identity" && req.method === "GET") return json(res, 200, { app: "daybook-personal", release: "0.2.0" });
+      if (route === "/api/workspace" && req.method === "GET") return json(res, 200, { ...load(), outlookAvailable });
       if (route === "/api/workspace" && req.method === "PUT") {
         if (req.headers["content-type"] !== "application/json")
           return json(res, 415, { error: "Expected JSON." });

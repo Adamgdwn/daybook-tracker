@@ -11,6 +11,8 @@
     />
     <link rel="stylesheet" href="/styles.css" />
     <script defer src="/model.js"></script>
+    <script defer src="/storage.js"></script>
+    <script defer src="/backup.js"></script>
     <script defer src="/reports.js"></script>
     <script defer src="/calendar.js"></script>
     <script defer src="/app.js"></script>
@@ -151,7 +153,7 @@
           </section>
           <section class="panel">
             <h2>Set your hours and calendar</h2>
-            <p>Choose a daily time target and the client you want to see when Daybook opens. The meeting inbox starts with sample meetings. To use your own, choose <strong>Classic Outlook on this PC</strong> as the calendar source and sign in to classic Outlook for Windows.</p>
+            <p>Choose a daily time target and the client you want to see when Daybook opens. The meeting inbox starts with sample meetings. <span id="outlook-guide" hidden>To use your own, choose <strong>Classic Outlook on this PC</strong> as the calendar source and sign in to classic Outlook for Windows.</span></p>
             <button class="subtle" data-action="settings">Open workspace settings</button>
           </section>
           <section class="panel">
@@ -163,6 +165,15 @@
             <h2>Report by company</h2>
             <p>Choose a company and date range to see its hours and work notes. Use <strong>Download Excel</strong> or <strong>Print / PDF</strong> to share that company’s report.</p>
             <button class="subtle" data-action="reports">Open company reports</button>
+          </section>
+          <section class="panel">
+            <h2>Back up or move your workspace</h2>
+            <p id="storage-guide">Download a copy of your clients, tasks, entries and settings. Open that backup in any edition of Daybook.</p>
+            <div class="setup-actions">
+              <button class="subtle" data-action="backup">Download backup</button>
+              <button class="subtle" data-action="restore">Restore backup</button>
+              <input type="file" id="backup-file" accept=".json,application/json" hidden />
+            </div>
           </section>
           <section class="panel">
             <h2>Track vacation</h2>

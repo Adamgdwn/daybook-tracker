@@ -83,6 +83,20 @@
       source: "Sample calendar",
     }));
   }
+  function sampleCalendar(workspace, today = day()) {
+    const weeklyDay = new Date(workspace.sampleDay + "T12:00:00").getDay();
+    const events = [];
+    for (let offset = -7; offset <= 7; offset++) {
+      const date = shiftDate(today, offset);
+      if (date < workspace.sampleDay) continue;
+      const weekday = new Date(date + "T12:00:00").getDay();
+      for (const event of samples(date, workspace.rules)) {
+        if (weekday === weeklyDay || (weekday > 0 && weekday < 6 && event.series === "sample/operations"))
+          events.push(event);
+      }
+    }
+    return { source: "Sample calendar", events };
+  }
   function context(s, taskId) {
     const task = s.tasks.find((t) => t.id === taskId);
     const engagement = s.engagements.find((e) => e.id === task?.engagement);
@@ -299,6 +313,7 @@
     hours,
     seed,
     samples,
+    sampleCalendar,
     context,
     activeTasks,
     clientTimerTasks,

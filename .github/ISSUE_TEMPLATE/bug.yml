@@ -5,7 +5,7 @@ body:
     id: steps
     attributes:
       label: How can we reproduce it?
-      description: Include the Daybook release, Windows version, and the steps you took. Use fictional clients and notes.
+      description: Include your Daybook release, operating system, browser, and whether you used the installed app or HTML file. Use fictional clients and notes.
     validations:
       required: true
   - type: textarea

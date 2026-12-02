@@ -13,6 +13,8 @@ function openBrowserDatabase() {
 }
 
 async function browserRecord(revision, workspace) {
+  if (workspace && new Blob([JSON.stringify({ revision: revision + 1, workspace })]).size > 8 * 1024 * 1024)
+    throw Error("This workspace exceeds the 8 MB limit. Download a backup before continuing.");
   let db;
   try { db = await openBrowserDatabase(); }
   catch {

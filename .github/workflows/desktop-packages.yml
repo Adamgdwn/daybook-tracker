@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-15-intel, ubuntu-24.04, ubuntu-24.04-arm]
+        runner: [macos-26, macos-15-intel, ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
@@ -27,6 +27,17 @@ jobs:
           sudo apt-get install -y desktop-file-utils ./dist/Daybook-Linux-*.deb
           desktop-file-validate /usr/share/applications/daybook.desktop
           python3 tools/check_install.py
+      - name: Check browser workflows in the installed app and offline HTML
+        if: matrix.runner == 'macos-26' || matrix.runner == 'ubuntu-24.04'
+        env:
+          NODE_PATH: ${{ runner.temp }}/daybook-browser/node_modules
+        run: |
+          python3 tools/package_html.py
+          npm install --prefix "$RUNNER_TEMP/daybook-browser" --no-audit --no-fund playwright@1.62.1
+          engine=chromium
+          if [ "$RUNNER_OS" = macOS ]; then engine=webkit; fi
+          "$NODE_PATH/.bin/playwright" install --with-deps "$engine"
+          node tools/check_browser.cjs "$engine"
       - uses: actions/upload-artifact@v4
         with:
           name: Daybook-${{ matrix.runner }}

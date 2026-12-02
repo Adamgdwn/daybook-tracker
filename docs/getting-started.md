@@ -2,9 +2,25 @@
 
 ## Open your own workspace
 
-1. On a 64-bit Intel or AMD Windows PC, [download Daybook for Windows](https://github.com/Adamgdwn/daybook-tracker/releases/latest/download/Daybook-Windows-x64.zip). The ZIP includes everything you need to run it.
-2. In File Explorer, right-click the ZIP and select **Extract All**. Open the extracted folder and double-click **Open Daybook.cmd**. If Windows hides file extensions, the launcher appears as **Open Daybook**.
-3. Your browser opens a new workspace with an empty client list. Keep the extracted folder together and use the same launcher to return. If the tab closes, reopen **Open Daybook.cmd**.
+### One HTML file
+
+[Download Daybook.html](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook.html). Save it somewhere you can find again, then double-click it to open in a regular browser window. Keep using the same file and browser profile. The timer, calendar, reports, and vacation tracker work offline. Your entries save in the browser. Use **Workspace setup → Download backup** to keep a separate copy.
+
+### Mac
+
+Choose **Apple menu → About This Mac**. If you see **Chip** and an Apple M-series name, get the [Apple silicon ZIP](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-macOS-arm64.zip). If you see **Processor** and Intel, get the [Intel ZIP](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-macOS-x64.zip). Both require macOS 13.5 or later.
+
+Double-click the ZIP, drag **Daybook** into **Applications**, and open it there. This community preview has no Apple notarization. If macOS asks for developer verification, the HTML edition is the quickest way to start. Apple also documents how to approve an individual app you trust. [Apple’s opening instructions](https://support.apple.com/en-us/102445)
+
+### Linux
+
+On Ubuntu, Debian, or Linux Mint, download the [.deb for 64-bit Intel or AMD](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-Linux-amd64.deb) or the [.deb for ARM64](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-Linux-arm64.deb). Open it with your software installer, choose **Install**, and launch **Daybook** from your applications menu.
+
+If your file manager shows the contents of the package, open a terminal in the download folder and run `sudo apt install ./Daybook-Linux-amd64.deb` (use `arm64` in the filename on ARM). You can also use the HTML file on other Linux distributions.
+
+### Windows
+
+On a 64-bit Intel or AMD PC, [download the Windows ZIP](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-Windows-x64.zip). In File Explorer, right-click it and choose **Extract All**, then double-click **Open Daybook.cmd** in the extracted folder. If extensions are hidden, look for **Open Daybook**. Keep that folder together. If upgrading from 0.1.0, restart Windows before opening the new launcher. It will find your existing workspace.
 
 ## Set up a client once
 
@@ -27,7 +43,7 @@ Select a date to read its **Time entries** beneath the grid. Filled dots mark ti
 
 ## Turn a meeting into a time entry
 
-The meeting inbox starts with sample events so you can try the workflow. For live meetings, open and sign in to **classic Outlook for Windows** with the profile you want to use. In Daybook, choose **Workspace settings → Calendar source → Classic Outlook on this PC** and save.
+The meeting inbox starts with sample events so you can try the workflow on every platform. For live meetings in the Windows desktop edition, open and sign in to **classic Outlook for Windows** with the profile you want to use. In Daybook, choose **Workspace settings → Calendar source → Classic Outlook on this PC** and save.
 
 Daybook reads eligible meetings from that profile’s default calendar over a window of seven days on either side of today. Open **All clients** to see unassigned meetings. After a meeting ends, choose **Review**, select its task, and confirm the time. If a timer already covered the meeting, stop it and link the meeting to the matching timed entry. The next occurrence in the same series will suggest the same task. This integration reads Outlook appointments. Saved timers and entries appear in Daybook’s own calendar.
 
@@ -46,6 +62,17 @@ Open **Vacation tracker**, select the year, and choose **Edit allowance**. Enter
 
 ## Back up or move to another PC
 
-Finish your edits and end any active timer. Press **Windows+R**, enter `%LOCALAPPDATA%\Daybook\workspace`, and copy **workspace.json** to your backup location. It contains your clients, tasks, notes, and recorded time.
+1. Finish your edits and end any active timer. Open **Workspace setup → Download backup**. Keep the dated JSON file somewhere you can find it again.
+2. On the destination computer, open Daybook and go to **Workspace setup → Restore backup**. Select the JSON file. If the destination already contains work you want to keep, use **Download current backup** before continuing.
+3. Check the client and entry counts, then choose **Replace workspace**. Open a familiar client or date range to confirm. Continue tracking in the copy you want to keep current. Each copy saves independently.
 
-To move to another PC, extract and open Daybook there once. Close its browser tabs, keep a copy of any existing destination workspace, and replace **workspace.json** in that same folder with your backup. Reopen Daybook and check a familiar client and report. To share the app with a colleague, send the [release download](https://github.com/Adamgdwn/daybook-tracker/releases/latest).
+The installed editions also keep a **workspace.json** on disk. A copy of this file, including one from Daybook 0.1.0, works with **Restore backup**.
+
+| Edition | Workspace location |
+| --- | --- |
+| Mac | `~/Library/Application Support/Daybook/workspace/` |
+| Linux | `~/.local/share/daybook/workspace/`, or `$XDG_DATA_HOME/daybook/workspace/` when configured |
+| Windows | `%LOCALAPPDATA%\Daybook\workspace\` |
+| Standalone HTML | Browser storage for the profile you used. Use **Download backup** before clearing browsing data, changing browsers, or moving the file. |
+
+To give someone a fresh copy, send the [Daybook download page](https://github.com/Adamgdwn/daybook-tracker#readme). A workspace backup contains your client records and notes.

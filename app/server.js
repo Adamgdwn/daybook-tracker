@@ -86,7 +86,7 @@ http
         for await (const chunk of req) {
           size += chunk.length;
           if (size > 8 * 1024 * 1024)
-            return json(res, 413, { error: "Workspace exceeds the prototype size limit." });
+            return json(res, 413, { error: "This workspace exceeds the 8 MB limit." });
           chunks.push(chunk);
         }
         let record;
@@ -142,4 +142,4 @@ http
       });
     }
   })
-  .listen(port, "127.0.0.1", () => console.log("Daybook prototype at http://127.0.0.1:" + port));
+  .listen(port, "127.0.0.1", () => console.log("Daybook at http://127.0.0.1:" + port));

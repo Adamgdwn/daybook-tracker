@@ -1,14 +1,22 @@
 # Daybook
 
-Track time across clients and send each company a report of its hours and work notes. Daybook is free and runs on your Windows PC. Your records stay on that computer.
+Track time across clients and send each company a report of its hours and work notes. Daybook is free, works offline, and keeps your records on your computer.
 
-**[Download Daybook for Windows](https://github.com/Adamgdwn/daybook-tracker/releases/latest/download/Daybook-Windows-x64.zip)** (64-bit Intel or AMD). You can open the download without a GitHub account.
+**[Try Daybook as a single HTML file](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook.html)** · Save the file, then double-click it. Use a regular browser window and return in the same browser profile. You can take your work into the desktop app later.
+
+For everyday tracking, the installed edition saves directly to a workspace file. These downloads are part of the [cross-platform preview](https://github.com/Adamgdwn/daybook-tracker/releases/tag/v0.2.0).
+
+| Your computer | Download | First launch |
+| --- | --- | --- |
+| Mac with macOS 13.5 or later | [Apple silicon](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-macOS-arm64.zip) · [Intel](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-macOS-x64.zip) | Open the ZIP and drag **Daybook** to **Applications**. The preview is unnotarized. [Mac opening instructions](docs/getting-started.md#mac) |
+| Ubuntu, Debian or Linux Mint | [Intel/AMD 64-bit](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-Linux-amd64.deb) · [ARM64](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-Linux-arm64.deb) | Open the package with your software installer, then launch **Daybook** from Applications. |
+| Windows, Intel/AMD 64-bit | [Windows ZIP](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-Windows-x64.zip) | Right-click the ZIP, choose **Extract All**, then double-click **Open Daybook.cmd**. |
 
 [See the calendar](#review-your-week) · [See a two-week report](#report-client-hours) · [Getting started guide](docs/getting-started.md)
 
 ## Record your first entry
 
-1. Right-click the downloaded ZIP, choose **Extract All**, then double-click **Open Daybook.cmd** in the extracted folder. Daybook opens in your browser.
+1. Open your download using the directions above. Daybook opens in your browser with an empty client list.
 2. In the sidebar, open **Workspace setup → Add a client**. Enter a name, click **Add client**, then **Done**. Daybook creates a **General** engagement for you.
 3. Select your client in the sidebar. Click **Start timer** when you begin and **End timer** when you finish. Open **Calendar** and select today to see your saved entry.
 
@@ -36,7 +44,9 @@ Here, Tidemark Studio has **9h 30m recorded** and **8h 15m billable**. **Downloa
 
 ## Data, meetings, and backups
 
-Daybook saves your workspace under `%LOCALAPPDATA%\Daybook\workspace`. The meeting inbox starts with sample events. To use your own, select **Classic Outlook on this PC** in **Workspace settings**. Review a completed meeting to record its time. The guide explains how to [connect your calendar](docs/getting-started.md#turn-a-meeting-into-a-time-entry), [track vacation](docs/getting-started.md#record-time-off), and [back up your workspace](docs/getting-started.md#back-up-or-move-to-another-pc).
+Every edition includes the time-entry calendar, meeting review, vacation tracker, and Excel and printable company reports. The inbox starts with sample meetings. Live calendar capture is available in the Windows desktop edition with classic Outlook.
+
+Use **Workspace setup → Download backup** to keep a copy of all your work. In another edition, choose **Restore backup** and select that file. HTML saves in the current browser profile, so make a backup before clearing browser data or moving the file. [Backup and storage guide](docs/getting-started.md#back-up-or-move-to-another-pc)
 
 ## Help shape Daybook
 

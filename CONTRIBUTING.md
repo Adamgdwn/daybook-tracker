@@ -4,14 +4,20 @@ You can help by using Daybook for a day and telling us where you got slowed down
 
 ## Try an idea locally
 
-On Windows with Node.js 24 installed, clone the repository, open a terminal in the checkout, and run:
+Clone the repository and install Node.js 24. To try the desktop interface with a temporary workspace, open a terminal in the checkout. On Mac or Linux, run
+
+```sh
+env HOME="$(mktemp -d)" XDG_DATA_HOME="" node app/server.js
+```
+
+On Windows, run
 
 ```powershell
 $env:LOCALAPPDATA = Join-Path $env:TEMP ("daybook-dev-" + [guid]::NewGuid())
 node app/server.js
 ```
 
-Open `http://127.0.0.1:8777/` in your browser. The first line gives this terminal session a fresh test workspace. The app uses Node's standard library and includes its spreadsheet exporter. Press **Ctrl+C** in the terminal to stop the server. The desktop release and the development server both use port 8777, so run one at a time.
+Open `http://127.0.0.1:8777/` in your browser. The app uses Node's standard library and includes its spreadsheet exporter. Press **Ctrl+C** in the terminal to stop the server. The desktop release and the development server both use port 8777, so run one at a time.
 
 ## Submit a change
 
@@ -20,6 +26,15 @@ Open `http://127.0.0.1:8777/` in your browser. The first line gives this termina
 3. Try the affected workflow using a fictional client. For a visual change, include a before-and-after screenshot and mention the screen size. For a time or report change, include the expected total and what Daybook showed.
 4. Open a pull request against `main` and link the related issue if there is one.
 
-The browser interface lives in `app/`. Time calculations and calendar matching are in `app/model.js`. Reports and Excel export are in `app/reports.js`. To build the Windows download from a checkout, run `python tools/package_windows.py` with Python 3.10 or later. The script verifies the pinned Node.js runtime and writes the ZIP under `dist/`.
+The browser interface lives in `app/`. Time calculations and calendar matching are in `app/model.js`. Reports and Excel export are in `app/reports.js`. With Python 3.10 or later, build an edition from the repository root. Output goes into `dist/`.
+
+| Edition | Build command | Build machine |
+| --- | --- | --- |
+| Single HTML file | `python tools/package_html.py` | Any OS |
+| Mac app ZIP | `python3 tools/package_desktop.py` | Mac with Xcode Command Line Tools, on the target architecture |
+| Linux .deb | `python3 tools/package_desktop.py` | Linux with `dpkg-deb`, on the target architecture |
+| Windows x64 ZIP | `python tools/package_windows.py` | Any OS |
+
+Desktop builders verify the pinned Node.js download. The HTML builder embeds the interface, spreadsheet library and license notices. The desktop workflow installs packages on fresh runners and checks that the launcher opens the local service and saves a workspace.
 
 By contributing, you agree that your contribution is available under the project's [MIT license](LICENSE).

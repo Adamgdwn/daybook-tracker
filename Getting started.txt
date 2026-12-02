@@ -18,7 +18,7 @@ Workspace settings > Calendar source > Classic Outlook on this PC and save.
 This option uses the default calendar in your signed-in classic Outlook for Windows.
 Review a completed meeting before adding it to your time entries.
 
-For a backup, finish your edits, then press Windows+R and enter
-%LOCALAPPDATA%\Daybook\workspace
-Copy workspace.json somewhere you keep personal backups. The original ZIP contains
-the application only. Keep your own backup if you move to a different PC.
+To keep a backup, open Workspace setup and choose Download backup. To move
+your work to another edition, open Workspace setup there, choose Restore
+backup and select your JSON file. Windows also saves your working copy under
+%LOCALAPPDATA%\Daybook\workspace. Restart Windows before upgrading from 0.1.0.

@@ -10,6 +10,7 @@ import subprocess
 import tarfile
 import tempfile
 from urllib.parse import unquote
+from urllib.error import URLError
 from urllib.request import urlopen
 import re
 
@@ -33,9 +34,16 @@ def install_files(destination, node, target, temp):
         shutil.copyfile(ROOT / name, dest)
     prefix = f"node-{NODE_VERSION}-{target}"
     archive = temp / "runtime.tar.gz"
-    with urlopen(f"https://nodejs.org/dist/{NODE_VERSION}/{prefix}.tar.gz", timeout=120) as response:
-        with archive.open("wb") as out:
-            shutil.copyfileobj(response, out)
+    url = f"https://nodejs.org/dist/{NODE_VERSION}/{prefix}.tar.gz"
+    for attempt in range(3):
+        try:
+            with urlopen(url, timeout=60) as response, archive.open("wb") as out:
+                shutil.copyfileobj(response, out)
+            break
+        except (TimeoutError, ConnectionError, URLError):
+            if attempt == 2:
+                raise
+            print("Runtime download interrupted. Retrying.", flush=True)
     if hashlib.sha256(archive.read_bytes()).hexdigest() != HASHES[target]:
         raise ValueError("Unexpected Node.js runtime checksum.")
     node.parent.mkdir(parents=True, exist_ok=True)

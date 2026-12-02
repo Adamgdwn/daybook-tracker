@@ -4,23 +4,25 @@
 
 ### One HTML file
 
-[Download Daybook.html](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook.html). Save it somewhere you can find again, then double-click it to open in a regular browser window. Keep using the same file and browser profile. The timer, calendar, reports, and vacation tracker work offline. Your entries save in the browser. Use **Workspace setup → Download backup** to keep a separate copy.
+[Download Daybook.html](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.3.0/Daybook.html). Save it somewhere you can find again, then double-click it to open in a regular browser window. Keep using the same file and browser profile. The timer, calendar, reports, and vacation tracker work offline. Your entries save in the browser. Use **Workspace setup → Download backup** to keep a separate copy.
+
+To practice or record a walkthrough, [download the demo](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.3.0/Daybook-Demo.html) and open it the same way. Look for **Sample workspace** in the sidebar. Tidemark Studio, Reed & Finch, and Studio admin are fictional. The standard download opens a fresh workspace on first use.
 
 ### Mac
 
-Choose **Apple menu → About This Mac**. If you see **Chip** and an Apple M-series name, get the [Apple silicon ZIP](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-macOS-arm64.zip). If you see **Processor** and Intel, get the [Intel ZIP](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-macOS-x64.zip). Both require macOS 13.5 or later.
+Choose **Apple menu → About This Mac**. If you see **Chip** and an Apple M-series name, get the [Apple silicon ZIP](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.3.0/Daybook-macOS-arm64.zip). If you see **Processor** and Intel, get the [Intel ZIP](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.3.0/Daybook-macOS-x64.zip). Both require macOS 13.5 or later.
 
-Double-click the ZIP, drag **Daybook** into **Applications**, and open it there. This community preview has no Apple notarization. If macOS asks for developer verification, the HTML edition is the quickest way to start. Apple also documents how to approve an individual app you trust. [Apple’s opening instructions](https://support.apple.com/en-us/102445)
+Double-click the ZIP, drag **Daybook** into **Applications**, and open it there. This Mac app is unnotarized. If macOS asks for developer verification, the HTML edition is the quickest way to start. Apple also documents how to approve an individual app you trust. [Apple’s opening instructions](https://support.apple.com/en-us/102445)
 
 ### Linux
 
-On Ubuntu, Debian, or Linux Mint, download the [.deb for 64-bit Intel or AMD](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-Linux-amd64.deb) or the [.deb for ARM64](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-Linux-arm64.deb). Open it with your software installer, choose **Install**, and launch **Daybook** from your applications menu.
+On Ubuntu, Debian, or Linux Mint, download the [.deb for 64-bit Intel or AMD](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.3.0/Daybook-Linux-amd64.deb) or the [.deb for ARM64](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.3.0/Daybook-Linux-arm64.deb). Open it with your software installer, choose **Install**, and launch **Daybook** from your applications menu.
 
 If your file manager shows the contents of the package, open a terminal in the download folder and run `sudo apt install ./Daybook-Linux-amd64.deb` (use `arm64` in the filename on ARM). You can also use the HTML file on other Linux distributions.
 
 ### Windows
 
-On a 64-bit Intel or AMD PC, [download the Windows ZIP](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.2.0/Daybook-Windows-x64.zip). In File Explorer, right-click it and choose **Extract All**, then double-click **Open Daybook.cmd** in the extracted folder. If extensions are hidden, look for **Open Daybook**. Keep that folder together. If upgrading from 0.1.0, restart Windows before opening the new launcher. It will find your existing workspace.
+On a 64-bit Intel or AMD PC, [download the Windows ZIP](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.3.0/Daybook-Windows-x64.zip). In File Explorer, right-click it and choose **Extract All**, then double-click **Open Daybook.cmd** in the extracted folder. If extensions are hidden, look for **Open Daybook**. Keep the extracted folder together in a permanent location on your PC. To launch from your desktop, double-click **Create desktop shortcut.cmd** once in that folder. You can then double-click the **Daybook** clock-and-pencil icon. If another Daybook shortcut already uses that name, look for **Daybook (public edition)**. When upgrading from an earlier desktop version, restart your computer before opening the new copy. It will find your existing workspace.
 
 ## Set up a client once
 
@@ -39,7 +41,7 @@ When you want more detail, return to **Workspace setup → Manage clients and ta
 
 Open **Calendar** in the sidebar. Choose **Week** to see each day’s entries and totals together, or **Month** to find a particular date. With **All clients** selected, the week shows a subtotal for each company. Select a client in the sidebar to see just their work.
 
-Select a date to read its **Time entries** beneath the grid. Filled dots mark time already recorded. Hollow dots mark meeting suggestions. In the [weekly calendar example](images/calendar-week.png), Wednesday’s two saved entries add up to 2h 30m. The three suggested meetings are still available for review.
+Select a date to read its **Time entries** beneath the grid. Filled dots mark time already recorded. Hollow dots mark meeting suggestions. In the [weekly calendar example](images/calendar-week.png), Wednesday’s four saved entries add up to 4h 15m. Select the date to see the individual time entries and review its suggested meetings.
 
 ## Turn a meeting into a time entry
 
@@ -50,11 +52,11 @@ Daybook reads eligible meetings from that profile’s default calendar over a wi
 ## Export one company’s report
 
 1. Open **Company reports** in the sidebar. Under **Company**, select the client you’ll send the report to. **All companies** gives you an internal summary.
-2. Set **From** to the first day and **Through** to the last day you want included. For example, November 16 through November 29 covers two full weeks. The report updates when you finish changing a date.
-3. Check the company name, date range, work notes, and billable total. In the [two-week example](images/biweekly-company-report.png), Tidemark Studio logged 9h 30m. Two non-billable entries account for 1h 15m, leaving 8h 15m billable.
+2. Set **From** to the first day and **Through** to the last day you want included. For example, November 19 through December 2 covers fourteen days. You can also choose a shorter range like the [December 1–2 example](images/company-report.png). The report updates when you finish changing a date.
+3. Check the company name, date range, work notes, and billable total. In the [two-week example](images/biweekly-company-report.png), Tidemark Studio logged 7h 15m. Of the 6h 30m billable, 1h 15m is already marked billed, leaving 5h 15m unbilled. To update the billing status of an entry, open it in the workspace, choose **Edit**, and save the change.
 4. Choose **Download Excel** for a spreadsheet. For a client copy like the one below, choose **Print / PDF**, select **Save as PDF** in your browser, and save the file. This example uses landscape orientation with browser headers and footers turned off.
 
-![Printable Tidemark Studio report for November 16–29. The page contains the company, dates, three totals, and seven dated entries with their work notes, durations, and billable status.](images/biweekly-print-preview.png)
+![Printable Tidemark Studio report for November 19 through December 2. The page shows four totals and six dated entries with work notes, hours, and billing status.](images/biweekly-print-preview.png)
 
 ## Record time off
 

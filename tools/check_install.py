@@ -34,7 +34,7 @@ def main():
         path = Path(os.getenv("XDG_DATA_HOME", Path.home() / ".local/share")) / "daybook/workspace/workspace.json"
     check(not path.exists(), "Expected an unused test workspace.")
     subprocess.run(launch, check=True, timeout=30)
-    check(api("identity")["release"] == "0.3.0", "Unexpected launcher version.")
+    check(api("identity")["release"] == "0.4.0", "Unexpected launcher version.")
     blank = api("workspace")
     check(blank["workspace"]["clients"] == [] and blank["outlookAvailable"] is False, "Unexpected first run.")
     blank["workspace"]["clients"].append({"id": "sample", "name": "Test Studio", "color": "pine"})

@@ -78,7 +78,7 @@ http
       )
         return json(res, 403, { error: "Local access only." });
       const route = new URL(req.url, "http://" + host).pathname;
-      if (route === "/api/identity" && req.method === "GET") return json(res, 200, { app: "daybook-personal", release: "0.3.0" });
+      if (route === "/api/identity" && req.method === "GET") return json(res, 200, { app: "daybook-personal", release: "0.4.0" });
       if (route === "/api/workspace" && req.method === "GET") return json(res, 200, { ...load(), outlookAvailable });
       if (route === "/api/workspace" && req.method === "PUT") {
         if (req.headers["content-type"] !== "application/json")

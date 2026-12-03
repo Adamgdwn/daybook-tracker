@@ -36,7 +36,7 @@ async function check() {
     const futureDate = await page.evaluate(() => Daybook.shiftDate(Daybook.day(), 7));
     await page.getByRole("button", { name: "Quick entry", exact: true }).click();
     await page.getByLabel("Date", { exact: true }).fill(futureDate);
-    await page.getByLabel("Time entry", { exact: true }).selectOption("exact");
+    await page.locator("#fields select[name=mode]").selectOption("exact");
     await page.getByLabel("Start", { exact: true }).fill("15:30");
     await page.getByLabel("End", { exact: true }).fill("17:00");
     await page.getByRole("button", { name: "Save entry", exact: true }).click();

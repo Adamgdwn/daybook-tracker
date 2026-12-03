@@ -41,13 +41,15 @@ When you want more detail, return to **Workspace setup → Manage clients and ta
 
 Open **Calendar** in the sidebar. Choose **Week** to see each day’s entries and totals together, or **Month** to find a particular date. With **All clients** selected, the week shows a subtotal for each company. Select a client in the sidebar to see just their work.
 
-Select a date to read its **Time entries** beneath the grid. Filled dots mark time already recorded. Hollow dots mark meeting suggestions. In the [weekly calendar example](images/calendar-week.png), Wednesday’s four saved entries add up to 4h 15m. Select the date to see the individual time entries and review its suggested meetings.
+Select a date to read its **Time entries** beneath the grid. The calendar is for reporting: it shows time already recorded, not upcoming meetings. In the [weekly calendar example](images/calendar-week.png), Wednesday’s four saved entries add up to 4h 15m. Select the date to see the individual time entries.
 
-## Turn a meeting into a time entry
+## Pull meetings into a time entry
 
-The meeting inbox starts with sample events so you can try the workflow on every platform. For live meetings in the Windows desktop edition, open and sign in to **classic Outlook for Windows** with the profile you want to use. In Daybook, choose **Workspace settings → Calendar source → Classic Outlook on this PC** and save.
+**Not yet recorded** starts with sample meetings so you can try the workflow on every platform. For live meetings in the Windows desktop edition, open and sign in to **classic Outlook for Windows** with the profile you want to use. In Daybook, choose **Workspace settings → Calendar source → Classic Outlook on this PC** and save.
 
-Daybook reads eligible meetings from that profile’s default calendar over a window of seven days on either side of today. Open **All clients** to see unassigned meetings. Choose **Review** on an upcoming or past meeting, select its task, and confirm the time. If another entry covers the same time, you can link the meeting to it or save a separate entry. The next occurrence in the same series will suggest the same task. This integration reads Outlook appointments. Saved timers and entries appear in Daybook’s own calendar.
+Daybook reads eligible meetings from every synchronized calendar in that profile, from the last 31 days up to now. Open **Quick entry** and tick meetings under **Pull from calendar**. Their time span, title and attendees fill the entry. Ticking several meetings counts the gaps between them as a break. You can still change the times, for example to add preparation. **Not yet recorded** lists the meetings waiting for an entry. Choose **Record** to start one, or **Review** to dismiss a meeting, ignore its series, or link it to time you already recorded.
+
+Each meeting is matched to a client, engagement and task. The task you confirmed for its recurring series comes first. Next comes its attendees’ organization, such as everyone at @tidemark.example. Last comes its calendar’s default. Billable follows the engagement. The first time an outside organization appears, Daybook asks once whether to remember it. Set calendar defaults and organization rules in **Workspace settings**. This integration reads Outlook appointments. Saved timers and entries appear in Daybook’s own calendar.
 
 ## Export one company’s report
 

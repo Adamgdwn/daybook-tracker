@@ -28,13 +28,13 @@ Use **Quick entry** to record hours for any date, including future work. Choose 
 
 Pin tasks you repeat, such as design reviews or supplier interviews. Starting another task closes the previous timer. **Daily coverage** adds up recorded time across clients. The screenshots below use fictional clients. Your own client list and time ledger start empty.
 
-![Daily Workspace with a timer running for Tidemark Studio, 4 hours 15 minutes recorded across three clients, pinned tasks, and a meeting inbox.](docs/images/daily-workspace.png)
+![Daily Workspace with a timer running for Tidemark Studio, 4 hours 15 minutes recorded across three clients, pinned tasks, and meetings not yet recorded.](docs/images/daily-workspace.png)
 
 ## Review your week
 
-Open **Calendar → Week**. The example shows **6h** across three clients. Select Wednesday, December 2 to see its four entries totaling **4h 15m**, including a 90-minute supplier interview. Filled dots mark recorded time. Hollow dots mark meetings you can review in advance or afterward.
+Open **Calendar → Week**. The example shows **6h** across three clients. Select Wednesday, December 2 to see its four entries totaling **4h 15m**, including a 90-minute supplier interview. The calendar reports recorded time only. Meetings wait under **Not yet recorded** until you pull them into an entry.
 
-![Week of November 29–December 5, 2026 with daily totals and a color for each client. Wednesday, December 2 is selected, with four recorded entries and sample meetings.](docs/images/calendar-week.png)
+![Week of November 29–December 5, 2026 with daily totals and a color for each client. Wednesday, December 2 is selected, with four recorded entries.](docs/images/calendar-week.png)
 
 ## Report client hours
 
@@ -46,7 +46,7 @@ Here, Tidemark Studio has **7h 15m recorded**, **6h 30m billable**, and **5h 15m
 
 ## Data, meetings, and backups
 
-Every edition includes the time-entry calendar, meeting review, vacation tracker, and Excel and printable company reports. The inbox starts with sample meetings. Live calendar capture is available in the Windows desktop edition with classic Outlook.
+Every edition includes the time-entry calendar, meeting review, vacation tracker, and Excel and printable company reports. **Not yet recorded** starts with sample meetings. Live calendar capture is available in the Windows desktop edition with classic Outlook. It reads every synchronized calendar in the profile and sends each meeting to a client by its recurring series, its attendees' organization or its calendar.
 
 Use **Workspace setup → Download backup** to keep a copy of all your work. In another edition, choose **Restore backup** and select that file. HTML saves in the current browser profile, so make a backup before clearing browser data or moving the file. [Backup and storage guide](docs/getting-started.md#back-up-or-move-to-another-pc)
 

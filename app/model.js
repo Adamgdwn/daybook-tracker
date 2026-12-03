@@ -256,15 +256,103 @@
   const fingerprint = (m) => JSON.stringify([m.date, m.start, m.end, m.title]);
   const overlap = (a, b, c, d) => a < d && c < b;
   const meetEntry = (s, id) => s.entries.find((e) => (e.refs || []).some((r) => r.id === id));
-  function suggestedTask(s, meeting) {
-    const id = s.rules[meeting.series] || meeting.task;
-    const { task, engagement, client } = context(s, id);
-    return task && !task.archived && engagement && !engagement.archived && client && !client.archived ? id : "";
+  // Calendar matching. Rules live in s.rules under three kinds of key:
+  //   a recurring series id                  -> task confirmed for that series
+  //   "domain:<attendee email domain>"       -> task for meetings with that organization ("" = asked, no rule)
+  //   "calendar:<Outlook calendar label>"    -> default task for that calendar ("" = none, "@skip" = never offer)
+  const SKIP = "@skip";
+  const publicDomains = new Set(["gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com",
+    "yahoo.com", "yahoo.ca", "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "shaw.ca", "telus.net"]);
+  const calendarsOf = (m) => m.calendars || (m.calendar ? [m.calendar] : []);
+  const domainOf = (email) => (/@([^@\s>]+)$/.exec(String(email || "").toLowerCase()) || [])[1] || "";
+  function ownAddresses(meetings) {
+    const own = new Set();
+    for (const m of meetings) for (const c of calendarsOf(m)) {
+      const address = c.split(" / ")[0].toLowerCase();
+      if (address.includes("@")) own.add(address);
+    }
+    return own;
   }
-  function pendingMeetings(s, meetings, scope) {
+  // Organizations in the meeting, excluding your own accounts and personal mail services.
+  function meetingDomains(m, own = ownAddresses([m])) {
+    const ownDomains = new Set([...own].map(domainOf));
+    const counts = new Map();
+    for (const a of m.attendees || []) {
+      const d = domainOf(a.email);
+      if (!d || own.has(a.email.toLowerCase()) || ownDomains.has(d) || publicDomains.has(d)) continue;
+      counts.set(d, (counts.get(d) || 0) + 1);
+    }
+    return [...counts].sort((a, b) => b[1] - a[1]).map(([d]) => d);
+  }
+  function domainRule(s, domain) {
+    for (let d = domain; d.includes("."); d = d.slice(d.indexOf(".") + 1))
+      if (Object.hasOwn(s.rules, "domain:" + d)) return { key: "domain:" + d, task: s.rules["domain:" + d] };
+    return null;
+  }
+  const usable = (s, id) => {
+    const { task, engagement, client } = context(s, id);
+    return !!(task && !task.archived && engagement && !engagement.archived && client && !client.archived);
+  };
+  function suggestedTask(s, meeting, own) {
+    const candidates = [s.rules[meeting.series]];
+    for (const d of meetingDomains(meeting, own)) candidates.push(domainRule(s, d)?.task);
+    for (const c of calendarsOf(meeting)) candidates.push(s.rules["calendar:" + c]);
+    candidates.push(meeting.task);
+    return candidates.find((id) => id && usable(s, id)) || "";
+  }
+  // Domains in a meeting that have never been asked about.
+  function newDomains(s, meeting, own) {
+    return meetingDomains(meeting, own).filter((d) => !domainRule(s, d));
+  }
+  // Outlook can hold the same invitation in more than one synchronized calendar.
+  function mergeMeetings(rows) {
+    const byId = new Map();
+    for (const row of rows) {
+      const seen = byId.get(row.id);
+      if (!seen) {
+        byId.set(row.id, { ...row, calendars: calendarsOf(row), attendees: [...(row.attendees || [])] });
+        continue;
+      }
+      for (const c of calendarsOf(row)) if (!seen.calendars.includes(c)) seen.calendars.push(c);
+      for (const a of row.attendees || [])
+        if (!seen.attendees.some((x) => x.email === a.email && x.name === a.name)) seen.attendees.push(a);
+    }
+    return [...byId.values()];
+  }
+  const started = (m, now) => stamp(m.date, m.start) <= now;
+  function pendingMeetings(s, meetings, scope, now = Date.now()) {
     const handled = new Set(s.ignored);
     for (const entry of s.entries) for (const ref of entry.refs || []) handled.add(ref.id);
-    return meetings.filter((m) => !handled.has(m.id) && (!scope || context(s, suggestedTask(s, m)).client?.id === scope));
+    const own = ownAddresses(meetings);
+    return meetings.filter((m) => started(m, now) && !handled.has(m.id) && !(m.series && handled.has(m.series)) &&
+      !calendarsOf(m).some((c) => s.rules["calendar:" + c] === SKIP) &&
+      (!scope || context(s, suggestedTask(s, m, own)).client?.id === scope));
+  }
+  // The note line a meeting contributes to an entry: title, then who attended.
+  function meetingNote(m, own = ownAddresses([m])) {
+    const people = (m.attendees || [])
+      .filter((a) => !own.has(String(a.email).toLowerCase()))
+      .map((a) => a.name || a.email)
+      .filter(Boolean);
+    const shown = people.slice(0, 6).join(", ") + (people.length > 6 ? ", +" + (people.length - 6) + " more" : "");
+    return m.title + (shown ? " (" + shown + ")" : "");
+  }
+  // Remember what the user confirmed so the next meeting lands in the same place.
+  function learnMeeting(s, m, task, remember = [], own) {
+    if (m.series) s.rules[m.series] = task;
+    for (const d of newDomains(s, m, own)) s.rules["domain:" + d] = remember.includes(d) ? task : "";
+  }
+  // Pull several meetings into one entry: the span runs first start to last end, and the gaps become break time.
+  function meetingSpan(list) {
+    const ranges = list.map((m) => [stamp(m.date, m.start), stamp(m.date, m.end)]).sort((a, b) => a[0] - b[0]);
+    let covered = 0, cursor = -Infinity;
+    for (const [a, b] of ranges) {
+      if (b <= cursor) continue;
+      covered += b - Math.max(a, cursor);
+      cursor = b;
+    }
+    const start = ranges[0][0], end = Math.max(...ranges.map((r) => r[1]));
+    return { start, end, breakMinutes: (end - start - covered) / 60000, minutes: covered / 60000 };
   }
   function reviewMeeting(s, m, fields, linkId) {
     if (meetEntry(s, m.id)) throw Error("This meeting already has a time entry.");
@@ -278,7 +366,7 @@
         e.start != null && overlap(a, b, e.start, e.end));
       if (!entry) throw Error("Choose an overlapping entry for the same task.");
       entry.refs = [...(entry.refs || []), ref];
-      entry.note = [entry.note, m.title, fields.note].filter(Boolean).join("\n");
+      entry.note = [entry.note, meetingNote(m, fields.own), fields.note].filter(Boolean).join("\n");
     } else {
       const end = a + Math.round(fields.minutes * 60000);
       if (!Number.isFinite(fields.minutes) || !Number.isFinite(new Date(end).getTime()) || end <= a)
@@ -292,12 +380,12 @@
         breakMinutes: 0,
         minutes: fields.minutes,
         billable: context(s, fields.task).engagement.billable,
-        note: [m.title, fields.note].filter(Boolean).join("\n"),
+        note: [meetingNote(m, fields.own), fields.note].filter(Boolean).join("\n"),
         source: "Calendar",
         refs: [ref],
       });
     }
-    if (m.series) s.rules[m.series] = fields.task;
+    learnMeeting(s, m, fields.task, fields.remember || [], fields.own);
   }
   return {
     colors,
@@ -331,5 +419,13 @@
     suggestedTask,
     pendingMeetings,
     reviewMeeting,
+    mergeMeetings,
+    ownAddresses,
+    meetingDomains,
+    newDomains,
+    meetingNote,
+    learnMeeting,
+    meetingSpan,
+    SKIP,
   };
 });

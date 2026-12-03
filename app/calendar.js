@@ -22,12 +22,8 @@ function calendarItems(dates) {
     day.minutes += entry.minutes;
     day.items.push({ id: entry.id, client, kind: "recorded", label: task.name, time: entry.start == null ? "" : D.clock(entry.start), detail: D.hours(entry.minutes) });
   }
-  for (const meeting of D.pendingMeetings(workspace, meetings, scope)) {
-    const day = days.get(meeting.date);
-    if (!day) continue;
-    const { client } = D.context(workspace, predictedTask(meeting));
-    day.items.push({ id: meeting.id, client, kind: "meeting", label: meeting.title, time: meeting.start, detail: meeting.start });
-  }
+  // This is a reporting calendar: it shows recorded time only. Unrecorded meetings wait in
+  // "Not yet recorded" and in the entry form until they are pulled into an entry.
   for (const day of days.values()) day.items.sort((a, b) => (a.time || "24:00").localeCompare(b.time || "24:00"));
   return days;
 }
@@ -93,9 +89,8 @@ function renderCalendar() {
   $("#calendar-copy").hidden = !copying;
   if (copying) $("#calendar-copy").innerHTML = '<span>Choose a date to copy <strong>' +
     esc(D.context(workspace, copying.task).task.name) + '</strong>.</span>' + button("cal-cancel-copy", "Cancel", "text-button");
-  $("#calendar-window").textContent = "Meeting checks cover " +
-    dateText(D.shiftDate(today, -7), { month: "short", day: "numeric" }) + " – " +
-    dateText(D.shiftDate(today, 7), { month: "short", day: "numeric", year: "numeric" }) + ".";
+  $("#calendar-window").textContent = "Calendar meetings from " +
+    dateText(D.shiftDate(today, -31), { month: "short", day: "numeric" }) + " to now can be pulled into entries.";
 }
 
 function openCalendarCopy(id, date) {

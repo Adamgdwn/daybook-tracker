@@ -15,10 +15,11 @@ Quick entry accepts durations such as 45m or 2.5h. Company reports lets you sele
 a client and date range and download Excel or print. Under Vacation tracker,
 choose Edit allowance to enter your own entitlement and carry-forward.
 
-The meeting inbox starts with a sample calendar. To read your own meetings, select
+Not yet recorded starts with a sample calendar. To read your own meetings, select
 Workspace settings > Calendar source > Classic Outlook on this PC and save.
-This option uses the default calendar in your signed-in classic Outlook for Windows.
-Choose Review to record an upcoming or past meeting. You can edit its hours later.
+This option reads every synchronized calendar in classic Outlook for Windows.
+In Quick entry, tick meetings under Pull from calendar to add their time and
+attendees. Choose Record next to a waiting meeting to start an entry from it.
 
 To keep a backup, open Workspace setup and choose Download backup. To move
 your work to another edition, open Workspace setup there, choose Restore

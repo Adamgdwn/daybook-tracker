@@ -42,3 +42,78 @@ test("report totals separate unbilled hours from billed and non-billable time", 
   assert.equal(report.unbilled, 30);
   assert.equal(report.groups[0].unbilled, 30);
 });
+
+// Synchronized Outlook calendars feed entries: each meeting goes to the right client, engagement and task.
+const day = "2026-12-01";
+const noon = D.stamp(day, "12:00");
+const outlook = (id, calendar, emails, extra = {}) => ({
+  id, series: "", title: "Workshop " + id, date: day, start: "09:00", end: "11:00", calendar,
+  attendees: emails.map((email) => ({ name: email.split("@")[0], email })), source: "Classic Outlook", ...extra,
+});
+function mapped() {
+  const s = D.seed();
+  s.clients.push({ id: "tide", name: "Tidemark Studio", color: "pine" }, { id: "north", name: "Northwind Labs", color: "blue" },
+    { id: "me", name: "My practice", color: "clay" });
+  s.engagements.push({ id: "tide-g", client: "tide", name: "General", billable: true },
+    { id: "north-g", client: "north", name: "General", billable: false }, { id: "me-g", client: "me", name: "General", billable: true });
+  s.tasks.push({ id: "tide-meet", engagement: "tide-g", name: "Client meeting" },
+    { id: "north-work", engagement: "north-g", name: "Advisory" }, { id: "me-ops", engagement: "me-g", name: "Operations" });
+  Object.assign(s.rules, {
+    "calendar:me@northwind.example": "north-work",
+    "calendar:me@practice.example": "me-ops",
+    "domain:tidemark.example": "tide-meet",
+  });
+  return s;
+}
+test("an organization rule outranks the calendar default and a confirmed series outranks both", () => {
+  const s = mapped();
+  const tide = outlook("t", "me@practice.example", ["me@practice.example", "jo@Tidemark.example"]);
+  const ops = outlook("o", "me@practice.example", ["me@practice.example"]);
+  const north = outlook("n", "me@northwind.example", ["me@northwind.example", "lee@northwind.example"]);
+  const sub = outlook("s", "me@practice.example", ["a@studio.tidemark.example"]);
+  const loose = outlook("x", "me@home.example", ["friend@gmail.com"]);
+  const all = [tide, ops, north, sub, loose];
+  const own = D.ownAddresses(all);
+  assert.deepEqual(all.map((m) => D.suggestedTask(s, m, own)), ["tide-meet", "me-ops", "north-work", "tide-meet", ""]);
+  s.rules["outlook/series"] = "me-ops";
+  assert.equal(D.suggestedTask(s, { ...tide, series: "outlook/series" }, own), "me-ops");
+  assert.equal(D.context(s, D.suggestedTask(s, north, own)).engagement.billable, false);
+  assert.deepEqual(D.pendingMeetings(s, all, "tide", noon), [tide, sub]);
+});
+test("own accounts and personal mail services never become organization rules, and new ones are asked once", () => {
+  const s = mapped();
+  const m = outlook("g", "me@northwind.example",
+    ["me@northwind.example", "x@harbor.example", "y@harbor.example", "z@gmail.com", "me@practice.example"]);
+  const own = D.ownAddresses([m, outlook("p", "me@practice.example", [])]);
+  assert.deepEqual(D.meetingDomains(m, own), ["harbor.example"]);
+  D.learnMeeting(s, m, "north-work", [], own);
+  assert.equal(s.rules["domain:harbor.example"], "");
+  assert.deepEqual(D.newDomains(s, m, own), []);
+  assert.equal(D.suggestedTask(s, m, own), "north-work");
+  const s2 = mapped();
+  D.learnMeeting(s2, m, "tide-meet", ["harbor.example"], own);
+  assert.equal(D.suggestedTask(s2, { ...m, calendar: "me@practice.example" }, own), "tide-meet");
+});
+test("only started meetings are offered, and skipped calendars and ignored series stay out", () => {
+  const s = mapped();
+  const later = outlook("later", "me@practice.example", [], { start: "16:00", end: "17:00" });
+  const skipped = outlook("s", "Support", []);
+  const series = outlook("r", "me@practice.example", [], { series: "outlook/r" });
+  s.rules["calendar:Support"] = D.SKIP;
+  assert.deepEqual(D.pendingMeetings(s, [later, skipped, series], "", noon), [series]);
+  s.ignored.push("outlook/r");
+  assert.deepEqual(D.pendingMeetings(s, [later, skipped, series], "", noon), []);
+});
+test("the same invitation on two calendars is offered once, and several meetings count only covered time", () => {
+  const [m, ...rest] = D.mergeMeetings([outlook("same", "a@one.example", ["jo@tidemark.example"]),
+    outlook("same", "b@two.example", ["jo@tidemark.example", "al@tidemark.example"])]);
+  assert.equal(rest.length, 0);
+  assert.deepEqual(m.calendars, ["a@one.example", "b@two.example"]);
+  assert.equal(m.attendees.length, 2);
+  const span = D.meetingSpan([outlook("c", "", [], { start: "13:00", end: "13:30" }), outlook("w", "", []),
+    outlook("o", "", [], { start: "10:30", end: "11:15" })]);
+  assert.deepEqual([D.clock(span.start), D.clock(span.end), span.minutes, span.breakMinutes], ["09:00", "13:30", 165, 105]);
+  const own = D.ownAddresses([outlook("n", "me@practice.example", [])]);
+  const many = outlook("n", "me@practice.example", ["me@practice.example", ...[1, 2, 3, 4, 5, 6, 7].map((n) => "p" + n + "@x.example")]);
+  assert.equal(D.meetingNote(many, own), "Workshop n (p1, p2, p3, p4, p5, p6, +1 more)");
+});

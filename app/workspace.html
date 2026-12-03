@@ -109,7 +109,7 @@
           <template id="daily-meetings-anchor"></template>
           <section class="panel" id="meeting-panel">
             <div class="panel-head">
-              <h2><span class="panel-icon" data-icon="calendar"></span>Meeting inbox</h2>
+              <h2><span class="panel-icon" data-icon="calendar"></span>Not yet recorded</h2>
               <button
                 class="icon-button"
                 data-action="refresh"
@@ -151,12 +151,12 @@
           </section>
           <section class="panel">
             <h2>Set your hours and calendar</h2>
-            <p>Choose a daily time target and the client you want to see when Daybook opens. The meeting inbox starts with sample meetings. <span id="outlook-guide" hidden>To use your own, choose <strong>Classic Outlook on this PC</strong> as the calendar source and sign in to classic Outlook for Windows.</span></p>
+            <p>Choose a daily time target and the client you want to see when Daybook opens. The <strong>Not yet recorded</strong> list starts with sample meetings. <span id="outlook-guide" hidden>To use your own, choose <strong>Classic Outlook on this PC</strong> as the calendar source and sign in to classic Outlook for Windows.</span></p>
             <button class="subtle" data-action="settings">Open workspace settings</button>
           </section>
           <section class="panel">
-            <h2>Review meetings</h2>
-            <p>Open a date in <strong>Calendar</strong>. Use <strong>All clients</strong> to see unassigned meetings. Choose <strong>Review</strong> on an upcoming or past meeting, select a client and task, then save the hours or link the meeting to an existing entry.</p>
+            <h2>Pull in meetings</h2>
+            <p>Meetings from your synchronized Outlook calendars are not added to the calendar on their own. Open <strong>Quick entry</strong> and tick the meetings under <strong>Pull from calendar</strong> to add their time, attendees and title to the entry. Meetings you have not recorded yet are listed under <strong>Not yet recorded</strong>. Choose which client, engagement and task each calendar or organization goes to in <strong>Workspace settings</strong>.</p>
             <button class="subtle" data-action="calendar">Open calendar</button>
           </section>
           <section class="panel">
@@ -201,7 +201,7 @@
           </div>
           <div class="calendar-weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
           <div id="calendar-grid" class="calendar-grid" role="group" aria-label="Calendar dates"></div>
-          <div class="calendar-summary"><div id="calendar-totals"></div><div class="calendar-key"><span><i></i>Recorded</span><span><i></i>Meeting</span></div></div>
+          <div class="calendar-summary"><div id="calendar-totals"></div><div class="calendar-key"><span><i></i>Recorded</span></div></div>
         </div>
         <div id="calendar-copy" class="calendar-copy" role="status" hidden></div>
         <div class="calendar-agenda-heading">

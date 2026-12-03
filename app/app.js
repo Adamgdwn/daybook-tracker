@@ -75,6 +75,7 @@ let workspace,
   scope = "",
   selectedDate = D.day(),
   meetings = [],
+  own = new Set(),
   calendarStatus = "Checking calendar…";
 const pageFromUrl = () => ({ "#calendar": "calendar", "#reports": "reports", "#vacation": "vacation", "#setup": "setup" })[location.hash] || "daily";
 let pageName = pageFromUrl();
@@ -137,6 +138,7 @@ async function checkCalendar() {
     const result = await daybookStore.calendar(workspace);
     if (seq !== pollSeq) return;
     meetings = result.events;
+    own = D.ownAddresses(meetings);
     calendarStatus =
       result.source +
       " · Checked " +
@@ -154,7 +156,39 @@ async function checkCalendar() {
 }
 const currentClient = () => workspace.clients.find((c) => c.id === scope);
 const scoped = (task) => !scope || D.context(workspace, task).client?.id === scope;
-const predictedTask = (m) => D.suggestedTask(workspace, m);
+const predictedTask = (m) => D.suggestedTask(workspace, m, own);
+const meetingById = (id) => meetings.find((m) => m.id === id);
+const taskLabel = (id) => {
+  const c = D.context(workspace, id);
+  return c.client.name + " / " + c.engagement.name + " / " + c.task.name;
+};
+// Every active task, labelled with its client, engagement and billing default.
+const taskChoices = (selected) =>
+  D.activeTasks(workspace)
+    .map((t) => opt(t.id, taskLabel(t.id) + (D.context(workspace, t.id).engagement.billable ? " · billable" : " · not billable"), selected))
+    .join("");
+const meetingLine = (m) =>
+  [m.start + "–" + m.end, (m.calendars || [m.calendar]).filter(Boolean).join(", "),
+    m.attendees?.length ? m.attendees.length + (m.attendees.length === 1 ? " attendee" : " attendees") : ""]
+    .filter(Boolean).join(" · ");
+// Ask once per new organization whether its meetings should go to the chosen task from now on.
+function rememberFields(list, d, taskId) {
+  const domains = [...new Set(list.flatMap((m) => D.newDomains(workspace, m, own)))];
+  d.seenDomains ||= [];
+  d.remember ||= [];
+  // Pre-tick only when one organization is involved; a meeting with several is not evidence for any one of them.
+  for (const x of domains) if (!d.seenDomains.includes(x)) {
+    d.seenDomains.push(x);
+    if (domains.length === 1) d.remember.push(x);
+  }
+  view.shownDomains = domains;
+  if (!domains.length) return "";
+  const target = taskId && D.activeTasks(workspace).some((t) => t.id === taskId) ? taskLabel(taskId) : "the chosen task";
+  return '<fieldset class="pull"><legend>New organizations</legend>' +
+    domains.map((x) => '<label class="check"><input type="checkbox" name="remember" value="' + esc(x) + '"' +
+      (d.remember.includes(x) ? " checked" : "") + ">Send @" + esc(x) + " meetings to " + esc(target) + " from now on</label>").join("") +
+    hint("Leave one unticked to choose each time. You can change these in Workspace settings.") + "</fieldset>";
+}
 function render() {
   const s = workspace;
   if (scope && (!currentClient() || currentClient().archived)) scope = "";
@@ -340,21 +374,29 @@ function tick() {
 }
 function renderMeetings() {
   const s = workspace;
-  const rows = D.pendingMeetings(s, meetings, scope)
-    .filter((m) => m.date === selectedDate)
-    .sort((a, b) => a.start.localeCompare(b.start));
+  const pending = D.pendingMeetings(s, meetings, scope);
+  const rows = pending.filter((m) => m.date === selectedDate).sort((a, b) => a.start.localeCompare(b.start));
+  const others = new Map();
+  for (const m of pending) if (m.date !== selectedDate) others.set(m.date, (others.get(m.date) || 0) + 1);
   $("#meetings").innerHTML =
-    rows
+    (rows
       .map((m) =>
         '<div class="meeting-row"><div class="row-block"><strong>' +
         esc(m.title) +
         "</strong><small>" +
         esc(m.start + "–" + m.end + " · " + (D.context(s, predictedTask(m)).client?.name || "Choose client")) +
-        "</small></div>" +
-        button("review", "Review", "review", m.id) +
-        "</div>",
+        '</small></div><div class="meeting-actions">' +
+        button("review", "Review", "text-button", m.id) +
+        button("record", "Record", "review", m.id) +
+        "</div></div>",
       )
-      .join("") || empty("No meetings to review for this selection.");
+      .join("") || empty("Nothing waiting to be recorded for this date.")) +
+    (others.size
+      ? '<div class="pending-dates"><span class="muted">Also waiting:</span>' +
+        [...others].sort((a, b) => b[0].localeCompare(a[0])).map(([date, n]) =>
+          button("pending-date", dateText(date, { month: "short", day: "numeric" }) + " (" + n + ")", "text-button", date)).join("") +
+        "</div>"
+      : "");
   $("#calendar-status").textContent = calendarStatus;
 }
 function renderEntries(rows) {
@@ -447,10 +489,50 @@ function settings() {
         ),
       ) +
       hint(
-        outlookAvailable ? "Outlook reads your default calendar when this workspace opens and every minute while it is open. Requires a signed-in classic Outlook profile on Windows." : "This edition shows sample meeting suggestions. Your recorded entries appear on the calendar as you save them.",
-      ),
+        outlookAvailable ? "Daybook reads every synchronized calendar in classic Outlook: meetings from the last 31 days that have already started. It checks when the workspace opens and every minute while it is open. Requires a signed-in classic Outlook profile on Windows." : "This edition shows sample meeting suggestions. Your recorded entries appear on the calendar as you save them.",
+      ) +
+      matchingFields(),
     "Save settings",
   );
+  Object.assign(view, matchingLists());
+}
+function matchingLists() {
+  const keys = Object.keys(workspace.rules);
+  const calendars = new Set(keys.filter((k) => k.startsWith("calendar:")).map((k) => k.slice(9)));
+  for (const m of meetings) for (const c of m.calendars || (m.calendar ? [m.calendar] : [])) calendars.add(c);
+  return {
+    calendars: [...calendars].sort(),
+    domains: keys.filter((k) => k.startsWith("domain:")).map((k) => k.slice(7)).sort(),
+  };
+}
+// Which client, engagement and task each calendar and organization goes to.
+function matchingFields() {
+  const { calendars, domains } = matchingLists();
+  if (!calendars.length && !domains.length) return "";
+  const rule = (key) => workspace.rules[key] ?? "";
+  return '<fieldset class="pull"><legend>Calendar defaults</legend>' +
+    hint("A meeting goes to the task you confirmed for its recurring series, then to its attendees’ organization, then to its calendar’s default. Billable follows the engagement.") +
+    calendars.map((c, i) => field(c, select("cal" + i,
+      opt("", "No default (choose each time)", rule("calendar:" + c)) +
+      opt(D.SKIP, "Don’t offer these meetings", rule("calendar:" + c)) + taskChoices(rule("calendar:" + c))))).join("") +
+    "</fieldset>" +
+    (domains.length
+      ? '<fieldset class="pull"><legend>Organizations</legend>' +
+        domains.map((x, i) => field("@" + x, select("dom" + i,
+          opt("", "No rule (choose each time)", rule("domain:" + x)) +
+          opt("@forget", "Forget (ask again next time)", "") + taskChoices(rule("domain:" + x))))).join("") +
+        "</fieldset>"
+      : "");
+}
+function saveMatching(s, data) {
+  view.calendars.forEach((c, i) => {
+    if (Object.hasOwn(data, "cal" + i)) s.rules["calendar:" + c] = data["cal" + i];
+  });
+  view.domains.forEach((x, i) => {
+    const v = data["dom" + i];
+    if (v === "@forget") delete s.rules["domain:" + x];
+    else if (v !== undefined) s.rules["domain:" + x] = v;
+  });
 }
 function catalog() {
   const s = workspace;
@@ -690,7 +772,56 @@ function moveEndDate(endDate, from, to) {
   const days = (Date.parse(endDate) - Date.parse(from)) / 86400000;
   return D.shiftDate(to, days);
 }
-function entryDialog(id, copy) {
+// Meetings the entry form offers for its date, plus any this entry already holds.
+function entryMeetings(d) {
+  const entry = view.id && workspace.entries.find((x) => x.id === view.id);
+  const linked = new Set((entry?.refs || []).map((r) => r.id));
+  const pending = new Set(D.pendingMeetings(workspace, meetings, "").map((m) => m.id));
+  const client = d.client;
+  const first = (m) => (D.context(workspace, predictedTask(m)).client?.id === client ? 0 : 1);
+  return meetings
+    .filter((m) => linked.has(m.id) || (m.date === d.date && pending.has(m.id)))
+    .sort((a, b) => first(a) - first(b) || a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+}
+// Ticking meetings sets the time span, adds their titles and attendees to the note and,
+// when no client was chosen on purpose, picks the client and task the meetings map to.
+function applyMeetings(d) {
+  const list = d.meetings.map(meetingById).filter(Boolean);
+  const auto = list.map((m) => D.meetingNote(m, own)).join("\n");
+  const prev = d.autoNote || "";
+  if (!d.note.trim() || d.note === prev) d.note = auto;
+  else if (prev && d.note.startsWith(prev)) d.note = auto + d.note.slice(prev.length);
+  else if (auto) d.note = auto + "\n" + d.note;
+  d.note = d.note.replace(/^\n+/, "");
+  d.autoNote = auto;
+  if (!list.length) return;
+  const span = D.meetingSpan(list);
+  Object.assign(d, { mode: "exact", date: list[0].date, endDate: "", start: D.clock(span.start), end: D.clock(span.end),
+    breakMinutes: span.breakMinutes });
+  const suggested = !d.picked && list.map(predictedTask).find(Boolean);
+  if (suggested) {
+    Object.assign(d, defaultPick(suggested));
+    d.billable = workspace.engagements.find((x) => x.id === d.engagement)?.billable !== false;
+    d.billingStatus = "";
+  }
+}
+function pullFields(d) {
+  const list = entryMeetings(d);
+  view.shownMeetings = list.map((m) => m.id);
+  if (!list.length) return "";
+  const ticked = list.filter((m) => d.meetings.includes(m.id));
+  return '<fieldset class="pull"><legend>Pull from calendar</legend>' +
+    list.map((m) => {
+      const client = D.context(workspace, predictedTask(m)).client;
+      return '<label class="pull-row"><input type="checkbox" name="meeting" value="' + esc(m.id) + '"' +
+        (d.meetings.includes(m.id) ? " checked" : "") + '><span class="row-block"><strong>' + esc(m.title) +
+        "</strong><small>" + esc((m.date !== d.date ? m.date + " " : "") + meetingLine(m) + " · " +
+        (client?.name || "No client match")) + "</small></span></label>";
+    }).join("") +
+    (ticked.length ? hint("Time, attendees and title come from the ticked meetings. You can still change the times, for example to add preparation.") : "") +
+    "</fieldset>" + rememberFields(ticked.filter((m) => !D.meetEntry(workspace, m.id)), d, d.task);
+}
+function entryDialog(id, copy, meetingId) {
   const e = copy || workspace.entries.find((x) => x.id === id);
   const recent = [...workspace.entries]
     .reverse()
@@ -714,9 +845,20 @@ function entryDialog(id, copy) {
     billingStatus: e && !copy ? D.billingStatus(e) : "",
     custom: e?.custom || "",
     vacationStatus: copy ? "Approved" : e?.vacationStatus || e?.original?.status || "Approved",
+    // An entry opened inside a client, or an existing one, keeps its client when meetings are ticked.
+    picked: !!(id || copy || scope),
+    meetings: copy ? [] : (e?.refs || []).map((r) => r.id),
+    autoNote: "",
   };
-  modal("entry", copy ? "Copy time entry" : e ? "Edit time entry" : "Quick entry", "", id ? "Save changes" : "Save entry",
-    id ? button("delete-entry", "Delete entry", "danger-text", id) : "");
+  const meeting = meetingId && meetingById(meetingId);
+  if (meeting) {
+    data.date = meeting.date;
+    data.meetings = [meeting.id];
+    data.picked = false;
+    applyMeetings(data);
+  }
+  modal("entry", copy ? "Copy time entry" : e ? "Edit time entry" : meeting ? "Record meeting" : "Quick entry",
+    "", id ? "Save changes" : "Save entry", id ? button("delete-entry", "Delete entry", "danger-text", id) : "");
   Object.assign(view, { id, data, copy });
   drawEntry();
 }
@@ -734,6 +876,7 @@ function drawEntry() {
         select("mode", opt("duration", "Duration", d.mode) + opt("exact", "Start and end", d.mode)),
       ),
     ) +
+    pullFields(d) +
     (d.mode === "duration"
       ? field("Duration", input("minutes", d.minutes, "text", 'required placeholder="25m or 1h 15m"'))
       : two(
@@ -772,7 +915,22 @@ function entryTimestamp(date, clock, previous) {
   const time = new Date(previous);
   return new Date(stamp).setSeconds(time.getSeconds(), time.getMilliseconds());
 }
-function saveEntry(s, d) {
+// Link ticked meetings to the entry and learn where their series and organizations belong.
+function entryRefs(s, existing, task, pulled) {
+  const shown = view.shownMeetings || [];
+  const refs = (existing?.refs || []).filter((r) => !shown.includes(r.id) || pulled.meetings.includes(r.id));
+  for (const id of pulled.meetings) {
+    if (refs.some((r) => r.id === id)) continue;
+    const m = meetingById(id);
+    if (!m) throw Error("A ticked meeting is no longer in the calendar. Untick it and try again.");
+    const other = D.meetEntry(s, m.id);
+    if (other && other.id !== existing?.id) throw Error("“" + m.title + "” is already recorded in another entry.");
+    refs.push({ id: m.id, fingerprint: D.fingerprint(m) });
+    D.learnMeeting(s, m, task, pulled.remember, own);
+  }
+  return refs;
+}
+function saveEntry(s, d, pulled = { meetings: [], remember: [] }) {
   const task = resolveTask(s, d),
     { engagement } = D.context(s, task.id);
   const existing = s.entries.find((e) => e.id === view.id);
@@ -817,8 +975,8 @@ function saveEntry(s, d) {
     customLabel:
       (template && D.context(s, template.task).engagement?.id === engagement.id && template.customLabel) ||
       engagement.field,
-    source: existing?.source || "Quick entry",
-    refs: existing?.refs || [],
+    source: existing?.source || (pulled.meetings.length ? "Calendar" : "Quick entry"),
+    refs: entryRefs(s, existing, task.id, pulled),
   };
   const leaveType = D.timeOffType(s, existing, task.id);
   if (leaveType || (existing && D.timeOffType(s, existing))) record.timeOffType = leaveType;
@@ -836,7 +994,8 @@ function meetingDialog(id) {
     note: "",
     link: "",
   };
-  modal("meeting", "Review meeting", "", "Confirm time", button("dismiss", "Dismiss", "danger-text", id));
+  modal("meeting", "Review meeting", "", "Confirm time", button("dismiss", "Dismiss", "danger-text", id) +
+    (m.series ? button("ignore-series", "Always ignore this series", "danger-text", m.series) : ""));
   Object.assign(view, { id, meeting: m, data });
   drawMeeting();
 }
@@ -849,8 +1008,10 @@ function drawMeeting() {
     '<p class="manage-group"><strong>' +
     esc(m.title) +
     "</strong></p>" +
-    hint(m.date + " · " + m.start + "–" + m.end + " · " + m.source) +
+    hint(m.date + " · " + meetingLine(m) + " · " + m.source) +
+    (m.attendees?.length ? hint(D.meetingNote(m, own).slice(m.title.length).replace(/^ \(|\)$/g, "")) : "") +
     pickerFields(d, true) +
+    rememberFields(d.link ? [] : [m], d, d.task) +
     (candidates.length
       ? field(
           "Link to recorded time",
@@ -879,11 +1040,21 @@ function drawMeeting() {
     ) +
     (m.series ? hint("The next occurrence will remember this client and task.") : "");
 }
+// Ticked meetings and organization choices are multi-value fields that formData() would collapse.
+function pulledFields() {
+  const all = new FormData(form);
+  const shown = view.shownDomains || [];
+  const remember = (view.data.remember || []).filter((x) => !shown.includes(x)).concat(all.getAll("remember"));
+  return { meetings: all.getAll("meeting"), remember };
+}
 function captureFields() {
   const d = view.data,
     data = formData();
   Object.assign(d, data);
   if (view.type === "entry") d.billable = !!data.billable;
+  const pulled = pulledFields();
+  d.remember = pulled.remember;
+  if (view.type === "entry") d.meetings = pulled.meetings;
 }
 form.addEventListener("change", (event) => {
   if (!["entry", "meeting"].includes(view?.type)) return;
@@ -894,11 +1065,17 @@ form.addEventListener("change", (event) => {
     if (endDate) endDate.value = moved;
     view.data.endDate = moved;
     view.data.date = event.target.value;
-    return;
+    // The meetings offered follow the date; meetings on another date drop out unless the entry already holds them.
+    captureFields();
+    const held = new Set((workspace.entries.find((x) => x.id === view.id)?.refs || []).map((r) => r.id));
+    view.data.meetings = view.data.meetings.filter((id) => held.has(id) || meetingById(id)?.date === view.data.date);
+    return drawEntry();
   }
-  if (!["client", "engagement", "task", "mode", "link", "billable"].includes(name)) return;
+  if (!["client", "engagement", "task", "mode", "link", "billable", "meeting"].includes(name)) return;
   captureFields();
   const d = view.data;
+  if (["client", "engagement", "task"].includes(name)) d.picked = true;
+  if (name === "meeting") applyMeetings(d);
   if (name === "client") {
     const task = D.clientTimerTasks(workspace, d.client).preferred;
     Object.assign(d, defaultPick(task?.id, d.client));
@@ -936,6 +1113,7 @@ form.addEventListener("submit", (event) => {
         const target = D.duration(data.target);
         if (!target || target > 1440) throw Error("Use a target of up to 24 hours.");
         s.settings = { target, home: data.home, outlook: data.outlook === "outlook" };
+        saveMatching(s, data);
       },
       "Settings saved.",
       () => {
@@ -951,9 +1129,10 @@ form.addEventListener("submit", (event) => {
   } else if (view.type === "entity") void change((s) => saveEntity(s, data), "Saved.", catalog);
   else if (view.type === "entry") {
     let savedClient;
+    const pulled = pulledFields();
     void change(
       (s) => {
-        saveEntry(s, data);
+        saveEntry(s, data, pulled);
         const e = s.entries.find((x) => x.id === view.id) || s.entries.at(-1);
         savedClient = D.context(s, e.task).client.id;
       },
@@ -967,6 +1146,7 @@ form.addEventListener("submit", (event) => {
     );
   } else if (view.type === "meeting") {
     const snapshot = view.meeting;
+    const { remember } = pulledFields();
     void change(
       (s) => {
         const latest = meetings.find((m) => m.id === snapshot.id);
@@ -976,7 +1156,7 @@ form.addEventListener("submit", (event) => {
         D.reviewMeeting(
           s,
           latest,
-          { task: task.id, minutes: D.duration(data.minutes), note: data.note.trim() },
+          { task: task.id, minutes: D.duration(data.minutes), note: data.note.trim(), remember, own },
           data.link,
         );
       },
@@ -1059,6 +1239,19 @@ document.addEventListener("click", (event) => {
   if (action === "catalog") return catalog();
   if (action === "quick" || action === "edit") return entryDialog(id);
   if (action === "review") return meetingDialog(id);
+  if (action === "record") return entryDialog("", null, id);
+  if (action === "pending-date") {
+    selectedDate = id;
+    return render();
+  }
+  if (action === "ignore-series")
+    return void change(
+      (s) => {
+        if (!s.ignored.includes(id)) s.ignored.push(id);
+      },
+      "Meetings in this series will no longer be offered.",
+      closeDialog,
+    );
   if (action === "refresh") {
     calendarStatus = "Checking calendar…";
     renderMeetings();

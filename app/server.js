@@ -4,7 +4,7 @@ const path = require("node:path");
 const os = require("node:os");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
-const { seed, sampleCalendar } = require("./model");
+const { seed, sampleCalendar, mergeMeetings } = require("./model");
 
 const run = promisify(execFile);
 const port = 8777;
@@ -58,7 +58,7 @@ async function calendar(workspace) {
       .then(({ stdout }) => {
         const events = JSON.parse(stdout.replace(/^\uFEFF/, "").trim());
         if (!Array.isArray(events)) throw Error("Invalid calendar response");
-        const value = { source: "Classic Outlook", events };
+        const value = { source: "Classic Outlook", events: mergeMeetings(events) };
         cache = { time: Date.now(), value };
         return value;
       })
@@ -121,7 +121,7 @@ http
         } catch {
           return json(res, 503, {
             error:
-              "Could not read the default calendar. Open and sign in to classic Outlook on this PC, then check again, or select the sample calendar in Settings.",
+              "Could not read your Outlook calendars. Open and sign in to classic Outlook on this PC, then check again, or select the sample calendar in Settings.",
           });
         }
       }

@@ -92,7 +92,7 @@ button {
 .cal-chip.recorded { background: color-mix(in srgb, var(--tone) 19%, white); cursor: grab; }
 .cal-chip.meeting { background: #f3efe6; color: #505c64; }
 .cal-chip i, .calendar-key i, .cal-subtotal i { display: inline-block; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--tone, #536976); }
-.cal-chip.meeting i, .calendar-key span:last-child i { background: transparent; border: 1.5px solid var(--tone, #536976); }
+.cal-chip.meeting i { background: transparent; border: 1.5px solid var(--tone, #536976); }
 .cal-chip span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cal-more { padding: 2px 4px; font-size: 10px; color: var(--green); }
 .calendar-summary { padding: 10px 14px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
@@ -1242,3 +1242,14 @@ dialog, .timer-choice select, .field input, .field textarea, .field select { bac
   .single-company td:first-child, .single-company td:nth-last-child(-n+2) { white-space: nowrap; }
   .single-company td, .single-company th { padding-inline: 7pt; }
 }
+
+/* Pull from calendar: meetings become part of an entry instead of filling the calendar. */
+.pull { margin: 4px 0 14px; padding: 8px 12px 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--sheet); }
+.pull legend { padding: 0 5px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.pull .check { margin: 6px 0; align-items: flex-start; }
+.pull-row { display: flex; align-items: flex-start; gap: 9px; padding: 7px 0; border-top: 1px solid #ebe4d6; cursor: pointer; }
+.pull-row:first-of-type { border-top: 0; }
+.pull-row input { margin-top: 3px; flex: none; }
+.pull-row small { color: var(--muted); font-size: 12px; }
+.meeting-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.pending-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 19px; padding: 10px 0; border-top: 1px solid #ded7ca; font-size: 12.5px; }

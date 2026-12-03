@@ -1,37 +1,69 @@
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-# Read the default calendar in the local user's classic Outlook profile.
+# Read every calendar in the local user's classic Outlook profile, including synchronized accounts.
+# Daybook is a reporting ledger, so only meetings that have already started in the last 31 days are read.
 $app = New-Object -ComObject Outlook.Application
 $session = $app.GetNamespace('MAPI')
-$folder = $session.GetDefaultFolder(9)
-$items = $folder.Items
-$items.Sort('[Start]')
-$items.IncludeRecurrences = $true
-$from = [DateTime]::Today.AddDays(-7).ToString('g')
-$to = [DateTime]::Today.AddDays(8).ToString('g')
-$window = $items.Restrict("[Start] >= '$from' AND [Start] < '$to'")
+$from = [DateTime]::Today.AddDays(-31).ToString('g')
+$to = [DateTime]::Now.ToString('g')
+$smtpTag = 'http://schemas.microsoft.com/mapi/proptag/0x39FE001E'
 $rows = [Collections.Generic.List[object]]::new()
-$item = $window.GetFirst()
-while ($null -ne $item) {
-    if ($item.Class -eq 26 -and !$item.AllDayEvent -and $item.Sensitivity -eq 0 -and
-        ($item.MeetingStatus -band 4) -eq 0 -and $item.ResponseStatus -ne 4 -and
-        $item.BusyStatus -in @(2, 4) -and $item.Start.Date -eq $item.End.Date -and $item.End -gt $item.Start) {
-        $seriesId = [string]$item.GlobalAppointmentID
-        if (!$seriesId) { $seriesId = [string]$item.EntryID }
-        $key = 'outlook/' + $seriesId
-        $series = ''
-        if ($item.IsRecurring) {
-            $series = $key
-            $original = $item.StartUTC
-            if ($item.RecurrenceState -eq 3) {
-                # PidLidExceptionReplaceTime identifies the original occurrence after a move.
-                try { $original = $item.PropertyAccessor.GetProperty('http://schemas.microsoft.com/mapi/id/{00062002-0000-0000-C000-000000000046}/82280040') } catch {}
-            }
-            $key = $key + '/' + $original.ToString('yyyyMMddTHHmmss')
-        }
-        $rows.Add([ordered]@{ id=$key; series=$series; title=[string]$item.Subject; date=$item.Start.ToString('yyyy-MM-dd')
-            start=$item.Start.ToString('HH:mm'); end=$item.End.ToString('HH:mm'); source='Classic Outlook' })
-    }
-    $item = $window.GetNext()
+
+function Get-Address($recipient) {
+    $address = [string]$recipient.Address
+    if ($address -match '@') { return $address.ToLower() }
+    try { return ([string]$recipient.PropertyAccessor.GetProperty($smtpTag)).ToLower() } catch {}
+    try { return ([string]$recipient.AddressEntry.GetExchangeUser().PrimarySmtpAddress).ToLower() } catch {}
+    return ''
 }
-ConvertTo-Json -InputObject $rows.ToArray() -Depth 3 -Compress
+
+function Read-Folder($folder, $label) {
+    $items = $folder.Items
+    $items.Sort('[Start]')
+    $items.IncludeRecurrences = $true
+    $window = $items.Restrict("[Start] >= '$from' AND [Start] < '$to'")
+    $item = $window.GetFirst()
+    while ($null -ne $item) {
+        if ($item.Class -eq 26 -and !$item.AllDayEvent -and $item.Sensitivity -eq 0 -and
+            ($item.MeetingStatus -band 4) -eq 0 -and $item.ResponseStatus -ne 4 -and
+            $item.BusyStatus -in @(2, 4) -and $item.Start.Date -eq $item.End.Date -and $item.End -gt $item.Start) {
+            $seriesId = [string]$item.GlobalAppointmentID
+            if (!$seriesId) { $seriesId = [string]$item.EntryID }
+            $key = 'outlook/' + $seriesId
+            $series = ''
+            if ($item.IsRecurring) {
+                $series = $key
+                $original = $item.StartUTC
+                if ($item.RecurrenceState -eq 3) {
+                    # PidLidExceptionReplaceTime identifies the original occurrence after a move.
+                    try { $original = $item.PropertyAccessor.GetProperty('http://schemas.microsoft.com/mapi/id/{00062002-0000-0000-C000-000000000046}/82280040') } catch {}
+                }
+                $key = $key + '/' + $original.ToString('yyyyMMddTHHmmss')
+            }
+            $attendees = [Collections.Generic.List[object]]::new()
+            foreach ($recipient in $item.Recipients) {
+                if ($attendees.Count -ge 40) { break }
+                $attendees.Add([ordered]@{ name = [string]$recipient.Name; email = (Get-Address $recipient) })
+            }
+            $rows.Add([ordered]@{ id = $key; series = $series; title = [string]$item.Subject
+                date = $item.Start.ToString('yyyy-MM-dd'); start = $item.Start.ToString('HH:mm'); end = $item.End.ToString('HH:mm')
+                location = [string]$item.Location; calendar = $label; attendees = $attendees.ToArray(); source = 'Classic Outlook' })
+        }
+        $item = $window.GetNext()
+    }
+}
+
+foreach ($store in $session.Stores) {
+    # Each synchronized account's own calendar (9 is olFolderCalendar) and the calendars inside it.
+    # Holiday and birthday calendars are not work.
+    $name = [string]$store.DisplayName
+    try { $calendar = $store.GetDefaultFolder(9) } catch { continue }
+    $folders = @($calendar) + @($calendar.Folders | Where-Object { $_.DefaultItemType -eq 1 })
+    foreach ($folder in $folders) {
+        if ($folder.Name -match 'holidays|birthdays') { continue }
+        $label = $name
+        if ($folder.EntryID -ne $calendar.EntryID -or $folder.Name -ne 'Calendar') { $label = $name + ' / ' + $folder.Name }
+        try { Read-Folder $folder $label } catch {}
+    }
+}
+ConvertTo-Json -InputObject $rows.ToArray() -Depth 4 -Compress

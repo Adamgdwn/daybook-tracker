@@ -43,6 +43,8 @@ function Read-Folder($folder, $label) {
             $attendees = [Collections.Generic.List[object]]::new()
             foreach ($recipient in $item.Recipients) {
                 if ($attendees.Count -ge 40) { break }
+                # Rooms and equipment (3 is olResource) are not people.
+                if ($recipient.Type -eq 3) { continue }
                 $attendees.Add([ordered]@{ name = [string]$recipient.Name; email = (Get-Address $recipient) })
             }
             $rows.Add([ordered]@{ id = $key; series = $series; title = [string]$item.Subject

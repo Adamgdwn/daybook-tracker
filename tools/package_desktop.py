@@ -14,7 +14,7 @@ from urllib.request import urlopen
 
 from package_windows import ROOT, VERSION as NODE_VERSION, FILES
 
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 HASHES = {
     "darwin-arm64": "40e5607e5ecb3db9192723776da2d75d966260fc74a7a9e731c1bd67dda96bc8",
     "darwin-x64": "9e5b2644cf107befb6aefca676b96d3296bc10138096f022ed378d6233ed81f4",

@@ -329,13 +329,17 @@
       (!scope || context(s, suggestedTask(s, m, own)).client?.id === scope));
   }
   // The note line a meeting contributes to an entry: title, then who attended.
-  function meetingNote(m, own = ownAddresses([m])) {
+  // A pulled meeting becomes one line of the entry's notes: its time and title.
+  function meetingNote(m) {
+    return "• " + m.start + "–" + m.end + " " + m.title;
+  }
+  // Who else attended, for reviewing a meeting. Long invitations are shortened.
+  function meetingPeople(m, own = ownAddresses([m])) {
     const people = (m.attendees || [])
       .filter((a) => !own.has(String(a.email).toLowerCase()))
       .map((a) => a.name || a.email)
       .filter(Boolean);
-    const shown = people.slice(0, 6).join(", ") + (people.length > 6 ? ", +" + (people.length - 6) + " more" : "");
-    return m.title + (shown ? " (" + shown + ")" : "");
+    return people.slice(0, 6).join(", ") + (people.length > 6 ? ", +" + (people.length - 6) + " more" : "");
   }
   // Remember what the user confirmed so the next meeting lands in the same place.
   function learnMeeting(s, m, task, remember = [], own) {
@@ -366,7 +370,7 @@
         e.start != null && overlap(a, b, e.start, e.end));
       if (!entry) throw Error("Choose an overlapping entry for the same task.");
       entry.refs = [...(entry.refs || []), ref];
-      entry.note = [entry.note, meetingNote(m, fields.own), fields.note].filter(Boolean).join("\n");
+      entry.note = [entry.note, meetingNote(m), fields.note].filter(Boolean).join("\n");
     } else {
       const end = a + Math.round(fields.minutes * 60000);
       if (!Number.isFinite(fields.minutes) || !Number.isFinite(new Date(end).getTime()) || end <= a)
@@ -380,12 +384,24 @@
         breakMinutes: 0,
         minutes: fields.minutes,
         billable: context(s, fields.task).engagement.billable,
-        note: [meetingNote(m, fields.own), fields.note].filter(Boolean).join("\n"),
+        note: [meetingNote(m), fields.note].filter(Boolean).join("\n"),
         source: "Calendar",
         refs: [ref],
       });
     }
     learnMeeting(s, m, fields.task, fields.remember || [], fields.own);
+  }
+  // Mark a meeting as recorded inside time that already overlaps it. Its line joins that entry's notes,
+  // and a recurring series learns the entry's task. Organizations are left to be asked about later.
+  function linkMeeting(s, m, entryId) {
+    if (meetEntry(s, m.id)) throw Error("This meeting already has a time entry.");
+    const a = stamp(m.date, m.start),
+      b = stamp(m.date, m.end);
+    const entry = s.entries.find((e) => e.id === entryId && e.start != null && overlap(a, b, e.start, e.end));
+    if (!entry) throw Error("Choose recorded time that overlaps this meeting.");
+    entry.refs = [...(entry.refs || []), { id: m.id, fingerprint: fingerprint(m) }];
+    entry.note = [entry.note, meetingNote(m)].filter(Boolean).join("\n");
+    if (m.series) s.rules[m.series] = entry.task;
   }
   return {
     colors,
@@ -424,6 +440,8 @@
     meetingDomains,
     newDomains,
     meetingNote,
+    meetingPeople,
+    linkMeeting,
     learnMeeting,
     meetingSpan,
     SKIP,

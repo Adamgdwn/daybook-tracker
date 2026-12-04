@@ -59,7 +59,7 @@ jobs:
           & $launcher --check
           if ($LASTEXITCODE -ne 0) { throw 'Windows launcher failed' }
           $identity = Invoke-RestMethod 'http://127.0.0.1:8777/api/identity'
-          if ($identity.app -ne 'daybook-personal' -or $identity.release -ne '0.4.0') { throw 'Unexpected version' }
+          if ($identity.app -ne 'daybook-personal' -or $identity.release -ne '0.4.1') { throw 'Unexpected version' }
           $record = Invoke-RestMethod 'http://127.0.0.1:8777/api/workspace'
           if ($record.workspace.clients.Count -or $record.workspace.entries.Count) { throw 'Unexpected first-run data' }
           & (Join-Path $install 'Create desktop shortcut.cmd')

@@ -115,5 +115,19 @@ test("the same invitation on two calendars is offered once, and several meetings
   assert.deepEqual([D.clock(span.start), D.clock(span.end), span.minutes, span.breakMinutes], ["09:00", "13:30", 165, 105]);
   const own = D.ownAddresses([outlook("n", "me@practice.example", [])]);
   const many = outlook("n", "me@practice.example", ["me@practice.example", ...[1, 2, 3, 4, 5, 6, 7].map((n) => "p" + n + "@x.example")]);
-  assert.equal(D.meetingNote(many, own), "Workshop n (p1, p2, p3, p4, p5, p6, +1 more)");
+  assert.equal(D.meetingPeople(many, own), "p1, p2, p3, p4, p5, p6, +1 more");
+  assert.equal(D.meetingNote(many), "• 09:00–11:00 Workshop n");
+});
+test("linking a meeting to overlapping time adds its line, keeps the time and learns only the series", () => {
+  const s = mapped();
+  s.entries.push({ id: "e1", task: "tide-meet", date: day, start: D.stamp(day, "08:30"), end: D.stamp(day, "12:00"),
+    breakMinutes: 0, minutes: 210, billable: true, note: "Drafted agenda" });
+  const m = outlook("l", "me@practice.example", ["jo@harbor.example"], { series: "outlook/l" });
+  const domains = { ...s.rules };
+  D.linkMeeting(s, m, "e1");
+  assert.equal(s.entries[0].minutes, 210);
+  assert.equal(s.entries[0].note, "Drafted agenda\n• 09:00–11:00 Workshop l");
+  assert.equal(s.rules["outlook/l"], "tide-meet");
+  assert.equal(s.rules["domain:harbor.example"], domains["domain:harbor.example"]);
+  assert.throws(() => D.linkMeeting(s, m, "e1"), /already has/);
 });

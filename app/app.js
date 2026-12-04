@@ -60,6 +60,13 @@ const ib = (action, label, symbol, id = "", cls = "icon-button") =>
 const opt = (v, label, selected) =>
   '<option value="' + esc(v) + '"' + (v === selected ? " selected" : "") + ">" + esc(label) + "</option>";
 const field = (label, control) => '<label class="field">' + esc(label) + control + "</label>";
+// Times are typed and shown on a 24-hour clock: 13:00, 1300 or 9:30.
+const clockAttrs = 'required inputmode="numeric" maxlength="5" placeholder="13:00" pattern="([01]?[0-9]|2[0-3]):?[0-5][0-9]"';
+function clock24(value) {
+  const m = /^([01]?\d|2[0-3]):?([0-5]\d)$/.exec(String(value || "").trim());
+  if (!m) throw Error("Enter times on a 24-hour clock, such as 09:30 or 13:00.");
+  return m[1].padStart(2, "0") + ":" + m[2];
+}
 const input = (name, value, type = "text", attrs = "") =>
   '<input name="' + name + '" type="' + type + '" value="' + esc(value) + '" ' + attrs + ">";
 const select = (name, options) => '<select name="' + name + '">' + options + "</select>";
@@ -142,7 +149,7 @@ async function checkCalendar() {
     calendarStatus =
       result.source +
       " · Checked " +
-      new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      D.clock(Date.now());
   } catch (e) {
     if (seq !== pollSeq) return;
     meetings = [];
@@ -176,10 +183,12 @@ function rememberFields(list, d, taskId) {
   const domains = [...new Set(list.flatMap((m) => D.newDomains(workspace, m, own)))];
   d.seenDomains ||= [];
   d.remember ||= [];
-  // Pre-tick only when one organization is involved; a meeting with several is not evidence for any one of them.
+  // Pre-tick only when one organization is involved and the calendar has no default client. A meeting with
+  // several organizations, or on a calendar that already has a client, is more likely to include guests.
+  const calendarDefault = list.some((m) => (m.calendars || [m.calendar]).some((c) => workspace.rules?.["calendar:" + c]));
   for (const x of domains) if (!d.seenDomains.includes(x)) {
     d.seenDomains.push(x);
-    if (domains.length === 1) d.remember.push(x);
+    if (domains.length === 1 && !calendarDefault) d.remember.push(x);
   }
   view.shownDomains = domains;
   if (!domains.length) return "";
@@ -187,7 +196,7 @@ function rememberFields(list, d, taskId) {
   return '<fieldset class="pull"><legend>New organizations</legend>' +
     domains.map((x) => '<label class="check"><input type="checkbox" name="remember" value="' + esc(x) + '"' +
       (d.remember.includes(x) ? " checked" : "") + ">Send @" + esc(x) + " meetings to " + esc(target) + " from now on</label>").join("") +
-    hint("Leave one unticked to choose each time. You can change these in Workspace settings.") + "</fieldset>";
+    hint("Tick only organizations whose meetings are always for this client, not guests. Unticked ones use the calendar’s default. You can change these in Workspace settings.") + "</fieldset>";
 }
 function render() {
   const s = workspace;
@@ -372,6 +381,23 @@ function tick() {
     .map((v) => String(v).padStart(2, "0"))
     .join(":");
 }
+// Meetings waiting on other days: a total, a Next button to work back through them, and the most recent days.
+function backlog(others, shown) {
+  if (!others.size) return "";
+  const dates = [...others.keys()].sort().reverse();
+  const total = [...others.values()].reduce((a, b) => a + b, 0);
+  const next = dates.find((x) => x < selectedDate) || dates[0];
+  const short = (x) => dateText(x, { month: "short", day: "numeric" });
+  const dateButton = (x) => button("pending-date", short(x) + " (" + others.get(x) + ")", "text-button", x);
+  return '<div class="pending-dates"><p class="pending-summary"><span>' +
+    esc(total + (shown ? " more" : "") + (total === 1 ? " meeting" : " meetings") + " waiting on other days, back to " +
+      short(dates.at(-1))) + "</span>" +
+    button("pending-date", "Next: " + short(next), "subtle", next) + "</p>" +
+    '<div class="pending-list">' + dates.slice(0, 5).map(dateButton).join("") + "</div>" +
+    (dates.length > 5 ? '<details class="pending-more"><summary>All ' + dates.length + " days</summary>" +
+      '<div class="pending-list">' + dates.slice(5).map(dateButton).join("") + "</div></details>" : "") +
+    "</div>";
+}
 function renderMeetings() {
   const s = workspace;
   const pending = D.pendingMeetings(s, meetings, scope);
@@ -386,17 +412,12 @@ function renderMeetings() {
         "</strong><small>" +
         esc(m.start + "–" + m.end + " · " + (D.context(s, predictedTask(m)).client?.name || "Choose client")) +
         '</small></div><div class="meeting-actions">' +
-        button("review", "Review", "text-button", m.id) +
+        button("review", "Skip…", "text-button", m.id) +
         button("record", "Record", "review", m.id) +
         "</div></div>",
       )
       .join("") || empty("Nothing waiting to be recorded for this date.")) +
-    (others.size
-      ? '<div class="pending-dates"><span class="muted">Also waiting:</span>' +
-        [...others].sort((a, b) => b[0].localeCompare(a[0])).map(([date, n]) =>
-          button("pending-date", dateText(date, { month: "short", day: "numeric" }) + " (" + n + ")", "text-button", date)).join("") +
-        "</div>"
-      : "");
+    backlog(others, rows.length);
   $("#calendar-status").textContent = calendarStatus;
 }
 function renderEntries(rows) {
@@ -783,42 +804,54 @@ function entryMeetings(d) {
     .filter((m) => linked.has(m.id) || (m.date === d.date && pending.has(m.id)))
     .sort((a, b) => first(a) - first(b) || a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
 }
-// Ticking meetings sets the time span, adds their titles and attendees to the note and,
-// when no client was chosen on purpose, picks the client and task the meetings map to.
-function applyMeetings(d) {
+// Ticked meetings are lines in the notes: ticking adds a meeting's time and title, unticking takes it out.
+// The entry's own time is left alone, except when recording a single meeting from the waiting list.
+function applyMeetings(d, before = [], fillTime = false) {
+  const lineOf = (id) => meetingById(id) && D.meetingNote(meetingById(id));
+  const removed = before.filter((id) => !d.meetings.includes(id)).map(lineOf).filter(Boolean);
+  const kept = d.note.split(/\r?\n/).filter((line) => !removed.includes(line.trim()));
+  const added = d.meetings.filter((id) => !before.includes(id)).map(lineOf)
+    .filter((line) => line && !kept.some((k) => k.trim() === line));
+  d.note = [kept.join("\n").trim(), ...added].filter(Boolean).join("\n");
   const list = d.meetings.map(meetingById).filter(Boolean);
-  const auto = list.map((m) => D.meetingNote(m, own)).join("\n");
-  const prev = d.autoNote || "";
-  if (!d.note.trim() || d.note === prev) d.note = auto;
-  else if (prev && d.note.startsWith(prev)) d.note = auto + d.note.slice(prev.length);
-  else if (auto) d.note = auto + "\n" + d.note;
-  d.note = d.note.replace(/^\n+/, "");
-  d.autoNote = auto;
   if (!list.length) return;
-  const span = D.meetingSpan(list);
-  Object.assign(d, { mode: "exact", date: list[0].date, endDate: "", start: D.clock(span.start), end: D.clock(span.end),
-    breakMinutes: span.breakMinutes });
+  if (fillTime) {
+    const span = D.meetingSpan(list);
+    Object.assign(d, { mode: "exact", date: list[0].date, endDate: "", start: D.clock(span.start), end: D.clock(span.end),
+      breakMinutes: span.breakMinutes });
+  }
+  // When no client was chosen on purpose, use the one the meetings map to.
   const suggested = !d.picked && list.map(predictedTask).find(Boolean);
   if (suggested) {
+    const before = d.client;
     Object.assign(d, defaultPick(suggested));
+    if (d.client !== before) d.clientFrom = D.context(workspace, suggested).client?.name || "";
     d.billable = workspace.engagements.find((x) => x.id === d.engagement)?.billable !== false;
     d.billingStatus = "";
   }
 }
+// The day's meetings sit under the notes. Meetings for the chosen client come first; the rest wait behind a link.
 function pullFields(d) {
   const list = entryMeetings(d);
   view.shownMeetings = list.map((m) => m.id);
   if (!list.length) return "";
+  const clientOf = (m) => D.context(workspace, predictedTask(m)).client;
+  // Until the client is chosen on purpose, the form's client is only a guess, so every meeting is shown.
+  const narrowed = d.picked && d.client;
+  const mine = (m) => !narrowed || d.meetings.includes(m.id) || !clientOf(m) || clientOf(m).id === d.client;
+  const row = (m) => '<label class="pull-row"><input type="checkbox" name="meeting" value="' + esc(m.id) + '"' +
+    (d.meetings.includes(m.id) ? " checked" : "") + '><span class="row-block"><strong>' +
+    esc((m.date !== d.date ? dateText(m.date, { month: "short", day: "numeric" }) + " " : "") +
+      m.start + "–" + m.end + " " + m.title) + "</strong>" +
+    (narrowed && clientOf(m)?.id === d.client ? "" : "<small>" + esc(clientOf(m)?.name || "No client match") + "</small>") +
+    "</span></label>";
+  const first = list.filter(mine), rest = list.filter((m) => !mine(m));
   const ticked = list.filter((m) => d.meetings.includes(m.id));
-  return '<fieldset class="pull"><legend>Pull from calendar</legend>' +
-    list.map((m) => {
-      const client = D.context(workspace, predictedTask(m)).client;
-      return '<label class="pull-row"><input type="checkbox" name="meeting" value="' + esc(m.id) + '"' +
-        (d.meetings.includes(m.id) ? " checked" : "") + '><span class="row-block"><strong>' + esc(m.title) +
-        "</strong><small>" + esc((m.date !== d.date ? m.date + " " : "") + meetingLine(m) + " · " +
-        (client?.name || "No client match")) + "</small></span></label>";
-    }).join("") +
-    (ticked.length ? hint("Time, attendees and title come from the ticked meetings. You can still change the times, for example to add preparation.") : "") +
+  return '<fieldset class="pull"><legend>Add meetings to notes</legend>' +
+    (d.clientFrom && !d.picked ? hint("Client set to " + d.clientFrom + " from the ticked meeting. Change it above if needed.") : "") +
+    (first.length ? first.map(row).join("") : hint("No meetings for this client on this date.")) +
+    (rest.length ? '<details class="pull-more"' + (rest.some((m) => d.meetings.includes(m.id)) ? " open" : "") +
+      "><summary>Other meetings that day (" + rest.length + ")</summary>" + rest.map(row).join("") + "</details>" : "") +
     "</fieldset>" + rememberFields(ticked.filter((m) => !D.meetEntry(workspace, m.id)), d, d.task);
 }
 function entryDialog(id, copy, meetingId) {
@@ -848,14 +881,13 @@ function entryDialog(id, copy, meetingId) {
     // An entry opened inside a client, or an existing one, keeps its client when meetings are ticked.
     picked: !!(id || copy || scope),
     meetings: copy ? [] : (e?.refs || []).map((r) => r.id),
-    autoNote: "",
   };
   const meeting = meetingId && meetingById(meetingId);
   if (meeting) {
     data.date = meeting.date;
     data.meetings = [meeting.id];
     data.picked = false;
-    applyMeetings(data);
+    applyMeetings(data, [], true);
   }
   modal("entry", copy ? "Copy time entry" : e ? "Edit time entry" : meeting ? "Record meeting" : "Quick entry",
     "", id ? "Save changes" : "Save entry", id ? button("delete-entry", "Delete entry", "danger-text", id) : "");
@@ -876,12 +908,11 @@ function drawEntry() {
         select("mode", opt("duration", "Duration", d.mode) + opt("exact", "Start and end", d.mode)),
       ),
     ) +
-    pullFields(d) +
     (d.mode === "duration"
       ? field("Duration", input("minutes", d.minutes, "text", 'required placeholder="25m or 1h 15m"'))
       : two(
-          field("Start", input("start", d.start, "time", "required")),
-          field("End", input("end", d.end, "time", "required")),
+          field("Start", input("start", d.start, "text", clockAttrs)),
+          field("End", input("end", d.end, "text", clockAttrs)),
         ) +
         two(
           field("Break in minutes", input("breakMinutes", d.breakMinutes, "number", 'required min="0" step="any"')),
@@ -893,6 +924,7 @@ function drawEntry() {
         esc(d.note) +
         "</textarea>",
     ) +
+    pullFields(d) +
     (label ? field(label, input("custom", d.custom, "text", 'maxlength="250"')) : "") +
     (D.timeOffType(workspace, e, d.task) === "Vacation" ? field("Vacation status",
       select("vacationStatus", ["Approved", "Planned", "Taken", "Cancelled"].map(x => opt(x, x, d.vacationStatus)).join(""))) : "") +
@@ -906,7 +938,18 @@ function drawEntry() {
       ? hint("Original tracker · " + [e.original.type, e.original.status, e.original.billingStatus].join(" · ") +
           (e.original.manualGrossHours != null ? " · " + e.original.manualGrossHours + " gross hours in workbook" : ""))
       : "");
+  fitNote();
 }
+// The notes box grows with its lines, up to part of the window, so meeting lines and typed work stay in view.
+function fitNote() {
+  const t = form.elements.note;
+  if (!(t instanceof HTMLTextAreaElement)) return;
+  t.style.height = "auto";
+  t.style.height = Math.min(t.scrollHeight + 2, Math.round(innerHeight * 0.4)) + "px";
+}
+form.addEventListener("input", (event) => {
+  if (event.target.name === "note") fitNote();
+});
 function entryTimestamp(date, clock, previous) {
   const stamp = D.stamp(date, clock);
   if (previous == null || D.clock(previous) !== clock) return stamp;
@@ -942,6 +985,8 @@ function saveEntry(s, d, pulled = { meetings: [], remember: [] }) {
     end = null,
     breakMinutes = 0;
   if (d.mode === "exact") {
+    d.start = clock24(d.start);
+    d.end = clock24(d.end);
     start = entryTimestamp(d.date, d.start, template?.start);
     end = entryTimestamp(d.endDate || d.date, d.end, template?.end);
     breakMinutes = Number(d.breakMinutes || 0);
@@ -985,60 +1030,34 @@ function saveEntry(s, d, pulled = { meetings: [], remember: [] }) {
   else s.entries.push(record);
   return record.date;
 }
+// Skipping a meeting: dismiss it, ignore its series, or mark it recorded inside time you already have.
+// New time comes only from Record, so every entry made from a meeting goes through the full entry form.
 function meetingDialog(id) {
   const m = meetings.find((x) => x.id === id);
   if (!m) return notice("This meeting is no longer in the calendar.");
-  const data = {
-    ...defaultPick(predictedTask(m), scope),
-    minutes: String((D.stamp(m.date, m.end) - D.stamp(m.date, m.start)) / 60000) + "m",
-    note: "",
-    link: "",
-  };
-  modal("meeting", "Review meeting", "", "Confirm time", button("dismiss", "Dismiss", "danger-text", id) +
-    (m.series ? button("ignore-series", "Always ignore this series", "danger-text", m.series) : ""));
-  Object.assign(view, { id, meeting: m, data });
-  drawMeeting();
-}
-function drawMeeting() {
-  const { data: d, meeting: m } = view;
   const a = D.stamp(m.date, m.start),
     b = D.stamp(m.date, m.end);
   const candidates = workspace.entries.filter((e) => e.start != null && D.overlap(a, b, e.start, e.end));
+  modal("meeting", "Skip or link meeting", "", candidates.length ? "Link to entry" : "",
+    button("dismiss", "Dismiss", "danger-text", id) +
+    (m.series ? button("ignore-series", "Always ignore this series", "danger-text", m.series) : "") +
+    button("record", "Record instead", "subtle", id));
+  Object.assign(view, { id, meeting: m, candidates, data: { link: candidates[0]?.id || "" } });
+  drawMeeting();
+}
+function drawMeeting() {
+  const { data: d, meeting: m, candidates } = view;
   $("#fields").innerHTML =
-    '<p class="manage-group"><strong>' +
-    esc(m.title) +
-    "</strong></p>" +
-    hint(m.date + " · " + meetingLine(m) + " · " + m.source) +
-    (m.attendees?.length ? hint(D.meetingNote(m, own).slice(m.title.length).replace(/^ \(|\)$/g, "")) : "") +
-    pickerFields(d, true) +
-    rememberFields(d.link ? [] : [m], d, d.task) +
+    '<p class="manage-group"><strong>' + esc(m.title) + "</strong></p>" +
+    hint(dateText(m.date, { weekday: "short", month: "short", day: "numeric" }) + " · " + meetingLine(m)) +
+    (D.meetingPeople(m, own) ? hint(D.meetingPeople(m, own)) : "") +
     (candidates.length
-      ? field(
-          "Link to recorded time",
-          select(
-            "link",
-            opt("", "Create a separate entry", d.link) +
-              candidates
-                .map((e) => {
-                  const ctx = D.context(workspace, e.task);
-                  return opt(
-                    e.id,
-                    ctx.client.name + " / " + ctx.task.name + " · " + D.hours(e.minutes),
-                    d.link,
-                  );
-                })
-                .join(""),
-          ),
-        ) + hint("Linking uses the selected entry’s client, task and duration.")
-      : "") +
-    (d.link ? "" : field("Duration", input("minutes", d.minutes, "text", "required"))) +
-    field(
-      "Decision or follow-up",
-      '<textarea name="note" maxlength="3000" placeholder="What came out of the meeting?">' +
-        esc(d.note) +
-        "</textarea>",
-    ) +
-    (m.series ? hint("The next occurrence will remember this client and task.") : "");
+      ? field("Already recorded in", select("link", candidates.map((e) => {
+          const ctx = D.context(workspace, e.task);
+          return opt(e.id, D.clock(e.start) + "–" + D.clock(e.end) + " " + ctx.client.name + " / " + ctx.task.name, d.link);
+        }).join(""))) + hint("Adds the meeting as a line in that entry’s notes and takes it off Not yet recorded. The entry’s time does not change.")
+      : hint("No recorded time overlaps this meeting. Choose Record instead to create an entry, or Dismiss if it doesn’t need one.")) +
+    (m.series ? hint("Always ignore this series hides every future occurrence too.") : "");
 }
 // Ticked meetings and organization choices are multi-value fields that formData() would collapse.
 function pulledFields() {
@@ -1059,23 +1078,30 @@ function captureFields() {
 form.addEventListener("change", (event) => {
   if (!["entry", "meeting"].includes(view?.type)) return;
   const name = event.target.name;
+  if (name === "start" || name === "end") {
+    try { event.target.value = clock24(event.target.value); } catch {}
+  }
   if (view.type === "entry" && name === "date" && event.target.value) {
     const endDate = form.elements.endDate;
     const moved = moveEndDate(endDate ? endDate.value : view.data.endDate, view.data.date, event.target.value);
     if (endDate) endDate.value = moved;
     view.data.endDate = moved;
     view.data.date = event.target.value;
-    // The meetings offered follow the date; meetings on another date drop out unless the entry already holds them.
+    // The meetings offered follow the date; meetings on another date drop out, with their note lines,
+    // unless the entry already holds them.
     captureFields();
+    const before = view.data.meetings;
     const held = new Set((workspace.entries.find((x) => x.id === view.id)?.refs || []).map((r) => r.id));
-    view.data.meetings = view.data.meetings.filter((id) => held.has(id) || meetingById(id)?.date === view.data.date);
+    view.data.meetings = before.filter((id) => held.has(id) || meetingById(id)?.date === view.data.date);
+    applyMeetings(view.data, before);
     return drawEntry();
   }
   if (!["client", "engagement", "task", "mode", "link", "billable", "meeting"].includes(name)) return;
+  const before = view.data.meetings || [];
   captureFields();
   const d = view.data;
   if (["client", "engagement", "task"].includes(name)) d.picked = true;
-  if (name === "meeting") applyMeetings(d);
+  if (name === "meeting") applyMeetings(d, before);
   if (name === "client") {
     const task = D.clientTimerTasks(workspace, d.client).preferred;
     Object.assign(d, defaultPick(task?.id, d.client));
@@ -1146,21 +1172,14 @@ form.addEventListener("submit", (event) => {
     );
   } else if (view.type === "meeting") {
     const snapshot = view.meeting;
-    const { remember } = pulledFields();
     void change(
       (s) => {
         const latest = meetings.find((m) => m.id === snapshot.id);
         if (!latest || D.fingerprint(latest) !== D.fingerprint(snapshot))
-          throw Error("This meeting changed. Reopen it to review the latest details.");
-        const task = resolveTask(s, data);
-        D.reviewMeeting(
-          s,
-          latest,
-          { task: task.id, minutes: D.duration(data.minutes), note: data.note.trim(), remember, own },
-          data.link,
-        );
+          throw Error("This meeting changed. Reopen it to see the latest details.");
+        D.linkMeeting(s, latest, data.link);
       },
-      "Meeting documented.",
+      "Meeting linked.",
       closeDialog,
     );
   } else if (view.type === "date") {

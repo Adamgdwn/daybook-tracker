@@ -18,8 +18,8 @@ choose Edit allowance to enter your own entitlement and carry-forward.
 Not yet recorded starts with a sample calendar. To read your own meetings, select
 Workspace settings > Calendar source > Classic Outlook on this PC and save.
 This option reads every synchronized calendar in classic Outlook for Windows.
-In Quick entry, tick meetings under Pull from calendar to add their time and
-attendees. Choose Record next to a waiting meeting to start an entry from it.
+In Quick entry, tick meetings under Add meetings to notes to list each
+meeting's time and title in the notes. Choose Record next to a waiting meeting to start an entry from it.
 
 To keep a backup, open Workspace setup and choose Download backup. To move
 your work to another edition, open Workspace setup there, choose Restore

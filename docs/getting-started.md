@@ -26,14 +26,14 @@ On a 64-bit Intel or AMD PC, [download the Windows ZIP](https://github.com/Adamg
 
 ## Set up a client once
 
-Open **Workspace setup** just above **Workspace settings** in the sidebar. Choose **Add a client**, enter the name, click **Add client**, then **Done**. Select the new client in the sidebar to start timing. Daybook creates a **General** engagement, so you can record your first entry right away.
+Open **Workspace setup** near the bottom of the sidebar. Choose **Add a client**, enter the name, click **Add client**, then **Done**. Select the new client in the sidebar to start timing. Daybook creates a **General** engagement, so you can record your first entry right away.
 
-When you want more detail, return to **Workspace setup → Manage clients and tasks**. You can rename a client, add a project as an engagement, or pin a frequent task to the daily workspace. An engagement can have its own monthly hours budget, billing default, and custom field for entries.
+When you want more detail, return to **Workspace setup → Manage clients and tasks**. You can rename a client, add a project as an engagement, or pin a frequent task to the daily workspace. An engagement can have its own monthly hours budget, billable default, and custom field for entries.
 
 ## Record and check a day
 
-- **Work in progress.** Select the client, choose a task, and press **Start timer**. Press **End timer** to save. A first timer can create a **General work** task for you. Starting a different task switches the timer at the same instant.
-- **Manual time entries.** Choose **Quick entry** and enter a duration such as `45m` or `2.5h`, or enter start and end times. You can record work in advance and edit it afterward. Reports count the hours on the entry date.
+- **Work in progress.** Select the client, choose a task, and press **Start timer**. Press **End timer** to save. A first timer can create a **General work** task for you. Starting a different task switches the timer at the same instant. Timers record whole minutes. If a timer was left running, choose **Adjust** to set when the work ended, or to discard it.
+- **Manual time entries.** Choose **Quick entry** and enter a duration such as `45m`, `2.5h`, `1:30` or `1.5`, or enter start and end times. A decimal is read as hours and a whole number as minutes, and Daybook shows how it read what you typed. You can record work in advance and edit it afterward. Time dated after today is saved as planned, and reports count it once its day arrives.
 - **Repeated work.** In **Calendar**, open the original date, choose **Copy** on an entry, then pick the destination day. Review the entry and save. Use **Month** or **Week** to check the result.
 - **Coverage.** Set your daily target in **Workspace settings**. The daily coverage bar shows the time already recorded across clients and how much of the target remains.
 
@@ -45,20 +45,20 @@ Select a date to read its **Time entries** beneath the grid. The calendar is for
 
 ## Pull meetings into a time entry
 
-**Not yet recorded** starts with sample meetings so you can try the workflow on every platform. For live meetings in the Windows desktop edition, open and sign in to **classic Outlook for Windows** with the profile you want to use. In Daybook, choose **Workspace settings → Calendar source → Classic Outlook on this PC** and save.
+**Not yet recorded** starts with sample meetings so you can try the workflow on every platform. For live meetings in the Windows desktop edition, open and sign in to **classic Outlook for Windows** with the profile you want to use. In Daybook, open **Calendar sources** in the sidebar, set **Read meetings from** to **Classic Outlook on this PC** and save. **Calendar sources** then lists every calendar Daybook found, including calendars with no meetings yet.
 
 Daybook reads eligible meetings from every synchronized calendar in that profile, from the last 31 days up to now. Open **Quick entry** and tick meetings under **Add meetings to notes**, below the notes. Each meeting becomes a line in the notes with its time and title, so the notes list what you did. Set the entry’s time yourself; ticking meetings does not change it. Meetings for the chosen client come first. The rest are under **Other meetings that day**. **Not yet recorded** lists the meetings waiting for an entry. Choose **Record** to start an entry from a meeting with its time filled in. Choose **Skip…** to dismiss a meeting, ignore its series, or add it to time you already recorded. The list shows how many meetings are waiting on other days, and **Next** takes you to the next one.
 
-Each meeting is matched to a client, engagement and task. The task you confirmed for its recurring series comes first. Next comes its attendees’ organization, such as everyone at @tidemark.example. Last comes its calendar’s default. Billable follows the engagement. The first time an outside organization appears, Daybook asks once whether to remember it. Set calendar defaults and organization rules in **Workspace settings**. This integration reads Outlook appointments. Saved timers and entries appear in Daybook’s own calendar.
+Each meeting is matched to a client, engagement and task. The task you confirmed for its recurring series comes first. Next comes its attendees’ organization, such as everyone at @tidemark.example. Last comes its calendar’s default. Billable follows the engagement. The first time an outside organization appears, Daybook asks once whether to remember it. Set calendar defaults and organization rules in **Calendar sources**. This integration reads Outlook appointments. Saved timers and entries appear in Daybook’s own calendar.
 
 ## Export one company’s report
 
 1. Open **Company reports** in the sidebar. Under **Company**, select the client you’ll send the report to. **All companies** gives you an internal summary.
-2. Set **From** to the first day and **Through** to the last day you want included. For example, November 19 through December 2 covers fourteen days. You can also choose a shorter range like the [December 1–2 example](images/company-report.png). The report updates when you finish changing a date.
-3. Check the company name, date range, work notes, and billable total. In the [two-week example](images/biweekly-company-report.png), Tidemark Studio logged 7h 15m. Of the 6h 30m billable, 1h 15m is already marked billed, leaving 5h 15m unbilled. To update the billing status of an entry, open it in the workspace, choose **Edit**, and save the change.
+2. Choose a **Period**: a month, two weeks or a week. Use the arrows to step to the period you want, or **Current** to return to today’s. To start two-week periods on a particular day, set **From** to that day. For example, November 19 through December 2 covers fourteen days. For any other range, such as the [December 1–2 example](images/company-report.png), choose **Custom dates** and set **From** and **Through**. Daybook opens on the current period next time.
+3. Check the company name, date range, work notes, and billable total. In the [two-week example](images/biweekly-company-report.png), Tidemark Studio logged 7h 15m, of which 6h 30m is billable. Each entry shows whether it is billable. To change that, open the entry in the workspace, choose **Edit**, and save the change. Time dated after today is listed as planned and left out of the totals.
 4. Choose **Download Excel** for a spreadsheet. For a client copy like the one below, choose **Print / PDF**, select **Save as PDF** in your browser, and save the file. This example uses landscape orientation with browser headers and footers turned off.
 
-![Printable Tidemark Studio report for November 19 through December 2. The page shows four totals and six dated entries with work notes, hours, and billing status.](images/biweekly-print-preview.png)
+![Printable Tidemark Studio report for November 19 through December 2. The page shows three totals and six dated entries with work notes, hours, and whether each is billable.](images/biweekly-print-preview.png)
 
 ## Record time off
 

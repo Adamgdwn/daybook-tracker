@@ -45,13 +45,48 @@
     }
     return dates;
   }
+  // Typed durations, in minutes. Accepted: 1h 30m, 1.5h, 1 hr 30 min, 90m, 1:30, a decimal such as 1.5
+  // (hours) and a whole number such as 90 (minutes). Anything else is 0, which callers reject.
   function duration(value) {
-    const s = String(value).trim().toLowerCase();
-    const hm = /^(\d+(?:\.\d+)?)\s*h(?:\s*(\d+)\s*m?)?$/.exec(s);
-    const m = /^(\d+(?:\.\d+)?)\s*m?$/.exec(s);
-    const n = hm ? Number(hm[1]) * 60 + Number(hm[2] || 0) : m ? Number(m[1]) : 0;
+    const s = String(value).trim().toLowerCase().replace(",", ".");
+    const number = "(\\d+(?:\\.\\d+)?|\\.\\d+)";
+    const hour = "(?:h|hr|hrs|hour|hours)", minute = "(?:m|min|mins|minute|minutes)";
+    const match = (pattern) => new RegExp("^" + pattern + "$").exec(s);
+    let m, n = 0;
+    if ((m = match("(\\d+):([0-5]\\d)"))) n = Number(m[1]) * 60 + Number(m[2]);
+    else if ((m = match(number + "\\s*" + hour + "(?:\\s*" + number + "\\s*" + minute + "?)?")))
+      n = Number(m[1]) * 60 + Number(m[2] || 0);
+    else if ((m = match(number + "\\s*" + minute))) n = Number(m[1]);
+    else if (match("\\d+")) n = Number(s);
+    else if (match(number)) n = Number(s) * 60;
     const seconds = Math.round(n * 60);
     return Number.isSafeInteger(seconds) && seconds > 0 ? seconds / 60 : 0;
+  }
+  // A duration as the entry form shows it: 7h 30m, or 37.48m for a timer entry recorded to the second.
+  function durationText(mins) {
+    return Number.isInteger(mins) ? hours(mins) : Math.round(mins * 100) / 100 + "m";
+  }
+  const daysBetween = (a, b) => Math.round((stamp(b, "12:00") - stamp(a, "12:00")) / 86400000);
+  // Reporting periods. A cycle is { unit: "month" } or { unit: "days", length, anchor }: periods of that many
+  // days, one of which starts on the anchor date. Returns the period holding the date, moved by step periods.
+  function reportPeriod(cycle, date, step = 0) {
+    if (cycle?.unit === "days" && Number.isInteger(cycle.length) && cycle.length > 0 && cycle.anchor) {
+      const index = Math.floor(daysBetween(cycle.anchor, date) / cycle.length) + step;
+      const from = shiftDate(cycle.anchor, index * cycle.length);
+      return { from, through: shiftDate(from, cycle.length - 1) };
+    }
+    const first = new Date(date + "T12:00:00");
+    first.setDate(1);
+    first.setMonth(first.getMonth() + step);
+    const last = new Date(first);
+    last.setMonth(last.getMonth() + 1, 0);
+    return { from: day(first), through: day(last) };
+  }
+  // The cycle a pair of dates describes: a whole calendar month, or a run of days starting on the first date.
+  function reportCycle(from, through) {
+    const month = reportPeriod({ unit: "month" }, from);
+    if (month.from === from && month.through === through) return { unit: "month" };
+    return { unit: "days", length: daysBetween(from, through) + 1, anchor: from };
   }
   function hours(mins) {
     if (mins > 0 && mins < 1) return "<1m";
@@ -96,7 +131,7 @@
           events.push(event);
       }
     }
-    return { source: "Sample calendar", events };
+    return { source: "Sample calendar", events, calendars: [] };
   }
   function context(s, taskId) {
     const task = s.tasks.find((t) => t.id === taskId);
@@ -161,7 +196,7 @@
         hours: b.hours, status: b.status, note: b.notes, source: "Booking" });
     }
     for (const e of s.entries) {
-      if (Number(e.date.slice(0, 4)) !== year) continue;
+      if (Number(e.date.slice(0, 4)) !== year || /\.xlsx$/i.test(e.original?.source || "")) continue;
       const type = timeOffType(s, e);
       if (!type) continue;
       const status = e.vacationStatus || e.original?.status || "Taken";
@@ -179,12 +214,11 @@
     const planned = sum(vacationPlanned), taken = sum(vacationTaken);
     return { entitlement, carry, planned, taken, remaining: entitlement + carry - planned - taken, rows };
   }
-  function billingStatus(entry) {
-    return entry.billingStatus || entry.original?.billingStatus || (entry.billable ? "Unbilled" : "Not billable");
-  }
-  function companyReport(s, clientId, from, through) {
+  // Time dated after today is planned: it is listed, but it joins the recorded totals only once its day arrives.
+  const isPlanned = (entry, today = day()) => entry.date > today;
+  function companyReport(s, clientId, from, through, today = day()) {
     const groups = new Map();
-    const emptyGroup = (client) => ({ client, minutes: 0, billable: 0, unbilled: 0, count: 0 });
+    const emptyGroup = (client) => ({ client, minutes: 0, billable: 0, planned: 0, count: 0 });
     if (!clientId) {
       for (const client of s.clients) {
         if (!client.archived) groups.set(client.id, emptyGroup(client));
@@ -192,23 +226,27 @@
     }
     const rows = [];
     let minutes = 0,
-      billable = 0, unbilled = 0;
+      billable = 0,
+      planned = 0;
     for (const entry of s.entries) {
       if (entry.date < from || entry.date > through) continue;
       const { client, engagement, task } = context(s, entry.task);
       if (!client || (clientId && client.id !== clientId)) continue;
-      const billed = entry.billable ? entry.minutes : 0;
       const group = groups.get(client.id) || emptyGroup(client);
-      const outstanding = billingStatus(entry) === "Unbilled" ? billed : 0;
-      group.unbilled += outstanding;
-      unbilled += outstanding;
+      groups.set(client.id, group);
+      const ahead = isPlanned(entry, today);
+      if (clientId) rows.push({ entry, engagement, task, planned: ahead });
+      if (ahead) {
+        group.planned += entry.minutes;
+        planned += entry.minutes;
+        continue;
+      }
+      const billed = entry.billable ? entry.minutes : 0;
       group.minutes += entry.minutes;
       group.billable += billed;
       group.count++;
-      groups.set(client.id, group);
       minutes += entry.minutes;
       billable += billed;
-      if (clientId) rows.push({ entry, engagement, task });
     }
     rows.sort(
       (a, b) => a.entry.date.localeCompare(b.entry.date) || (a.entry.start || 0) - (b.entry.start || 0),
@@ -218,14 +256,20 @@
       rows,
       minutes,
       billable,
-      unbilled,
+      planned,
     };
   }
+  // Timers record whole minutes, so entries add up to the totals shown: the start is taken back to its minute
+  // when the timer stops, and a stopped timer always records at least one minute. Returns when the recorded
+  // time ends, so a switched timer starts there.
+  const wholeMinute = (time) => Math.floor(time / 60000) * 60000;
   function stop(s, end = Date.now()) {
     if (!s.timer) return;
     const { started, task } = s.timer;
     const { engagement } = context(s, task);
-    let start = started;
+    let start = wholeMinute(started);
+    end = Math.max(wholeMinute(end), start + 60000);
+    const finished = end;
     while (start < end) {
       const midnight = new Date(start);
       midnight.setHours(24, 0, 0, 0);
@@ -246,12 +290,12 @@
       start = until;
     }
     s.timer = null;
+    return finished;
   }
   function start(s, task, now = Date.now()) {
     if (!activeTasks(s).some((t) => t.id === task)) throw Error("Choose an active task.");
     if (s.timer?.task === task) return;
-    stop(s, now);
-    s.timer = { task, started: now };
+    s.timer = { task, started: stop(s, now) ?? now };
   }
   const fingerprint = (m) => JSON.stringify([m.date, m.start, m.end, m.title]);
   const overlap = (a, b, c, d) => a < d && c < b;
@@ -413,7 +457,10 @@
     shiftPeriod,
     periodDates,
     duration,
+    durationText,
     hours,
+    reportPeriod,
+    reportCycle,
     seed,
     samples,
     sampleCalendar,
@@ -421,7 +468,7 @@
     activeTasks,
     clientTimerTasks,
     startClient,
-    billingStatus,
+    isPlanned,
     companyReport,
     vacationBalance,
     vacationBookings,

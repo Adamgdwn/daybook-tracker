@@ -82,6 +82,7 @@ let workspace,
   scope = "",
   selectedDate = D.day(),
   meetings = [],
+  calendarList = [],
   own = new Set(),
   calendarStatus = "Checking calendar…";
 const pageFromUrl = () => ({ "#calendar": "calendar", "#reports": "reports", "#vacation": "vacation", "#setup": "setup" })[location.hash] || "daily";
@@ -145,6 +146,7 @@ async function checkCalendar() {
     const result = await daybookStore.calendar(workspace);
     if (seq !== pollSeq) return;
     meetings = result.events;
+    calendarList = mergeCalendars(result.calendars || []);
     own = D.ownAddresses(meetings);
     calendarStatus =
       result.source +
@@ -160,6 +162,16 @@ async function checkCalendar() {
     renderEntries(workspace.entries.filter((e) => e.date === selectedDate && scoped(e.task)));
     if (pageName === "calendar") renderCalendar();
   }
+}
+// Two Outlook accounts can show a calendar under the same name. They share one default, so they are listed once.
+function mergeCalendars(list) {
+  const byLabel = new Map();
+  for (const c of list) {
+    const seen = byLabel.get(c.label);
+    if (!seen) byLabel.set(c.label, { ...c });
+    else Object.assign(seen, { meetings: seen.meetings + c.meetings, failed: seen.failed && c.failed });
+  }
+  return [...byLabel.values()];
 }
 const currentClient = () => workspace.clients.find((c) => c.id === scope);
 const scoped = (task) => !scope || D.context(workspace, task).client?.id === scope;
@@ -284,7 +296,9 @@ function render() {
   const total = daily.reduce((n, e) => n + e.minutes, 0),
     target = s.settings.target;
   $("#coverage-title").textContent = scope ? "Daily coverage · all clients" : "Daily coverage";
+  const ahead = D.isPlanned({ date: selectedDate });
   $("#recorded").textContent = D.hours(total);
+  $("#recorded-unit").textContent = ahead ? "planned" : "recorded";
   $("#target").textContent = D.hours(target) + " target";
   $("#remaining").textContent =
     total > target ? D.hours(total - target) + " over target" : D.hours(target - total) + " remaining";
@@ -304,11 +318,11 @@ function render() {
         '%"></i>',
     )
     .join("");
-  $("#bar").setAttribute("aria-label", D.hours(total) + " of " + D.hours(target) + " recorded");
+  $("#bar").setAttribute("aria-label", D.hours(total) + " of " + D.hours(target) + (ahead ? " planned" : " recorded"));
   $("#legend").innerHTML =
     totals
       .map((x) => '<span><i style="background:' + tone(x.c) + '"></i>' + esc(x.c.name) + "</span>")
-      .join("") + (total < target ? '<span><i style="border:1px solid #91ad9c"></i>Unlogged</span>' : "");
+      .join("") + (total < target ? '<span><i style="border:1px solid #91ad9c"></i>' + (ahead ? "Unplanned" : "Unlogged") + "</span>" : "");
   const pins = D.activeTasks(s).filter((t) => t.pinned && scoped(t.id));
   $("#pins").innerHTML =
     pins
@@ -352,6 +366,7 @@ function renderTimer(s, client) {
       "</strong><small>" +
       esc(running.task.name) +
       '</small></div><span class="timer-clock"></span>' +
+      button("timer-edit", "Adjust", "text-button") +
       button("stop", "End timer", "primary") +
       "</div>";
   }
@@ -501,41 +516,74 @@ function settings() {
               .join(""),
         ),
       ) +
-      field(
-        "Calendar source",
-        select(
-          "outlook",
-          opt("sample", "Sample calendar", s.outlook ? "" : "sample") +
-            (outlookAvailable ? opt("outlook", "Classic Outlook on this PC", s.outlook ? "outlook" : "") : ""),
-        ),
-      ) +
-      hint(
-        outlookAvailable ? "Daybook reads every synchronized calendar in classic Outlook: meetings from the last 31 days that have already started. It checks when the workspace opens and every minute while it is open. Requires a signed-in classic Outlook profile on Windows." : "This edition shows sample meeting suggestions. Your recorded entries appear on the calendar as you save them.",
-      ) +
-      matchingFields(),
+      hint("Calendars, and the client each one goes to, are under Calendar sources."),
     "Save settings",
+    button("sources", "Calendar sources", "text-button"),
+  );
+}
+// Calendar sources: where meetings come from, every calendar found there, and the task each one goes to.
+const outlookOn = () => outlookAvailable && workspace.settings.outlook;
+function calendarSources() {
+  const s = workspace.settings;
+  const count = calendarList.length;
+  modal(
+    "calendars",
+    "Calendar sources",
+    field(
+      "Read meetings from",
+      select(
+        "outlook",
+        opt("sample", "Sample calendar", s.outlook ? "" : "sample") +
+          (outlookAvailable ? opt("outlook", "Classic Outlook on this PC", s.outlook ? "outlook" : "") : ""),
+      ),
+    ) +
+      (outlookOn()
+        ? hint(count
+            ? "Daybook found " + count + (count === 1 ? " calendar" : " calendars") + " in classic Outlook at the last check."
+            : calendarStatus) +
+          hint("To add a calendar, add its account to classic Outlook, or create the calendar inside one of your accounts. Then choose Check Outlook now. It appears below, even before it holds a meeting.")
+        : hint(outlookAvailable
+            ? "Choose Classic Outlook on this PC to read your own calendars. Requires a signed-in classic Outlook profile on Windows."
+            : "This edition shows sample meeting suggestions. Your recorded entries appear on the calendar as you save them.")) +
+      matchingFields() +
+      (outlookOn()
+        ? hint("Daybook reads meetings from the last 31 days that have already started, when the workspace opens and every minute while it is open. Left out: holiday and birthday calendars, and meetings that are all-day, private, tentative, free, declined, cancelled or run past midnight.")
+        : ""),
+    "Save calendar sources",
+    outlookOn() ? button("sources-refresh", "Check Outlook now", "text-button") : "",
   );
   Object.assign(view, matchingLists());
 }
 function matchingLists() {
   const keys = Object.keys(workspace.rules);
   const calendars = new Set(keys.filter((k) => k.startsWith("calendar:")).map((k) => k.slice(9)));
+  for (const c of calendarList) calendars.add(c.label);
   for (const m of meetings) for (const c of m.calendars || (m.calendar ? [m.calendar] : [])) calendars.add(c);
   return {
     calendars: [...calendars].sort(),
     domains: keys.filter((k) => k.startsWith("domain:")).map((k) => k.slice(7)).sort(),
   };
 }
+// What the last check found in one calendar.
+function calendarFound(label) {
+  if (!outlookOn() || !calendarList.length) return "";
+  const found = calendarList.find((c) => c.label === label);
+  if (!found) return "Not in Outlook at the last check.";
+  if (found.failed) return "Outlook could not read this calendar at the last check.";
+  return (found.meetings || "No") + (found.meetings === 1 ? " meeting" : " meetings") + " in the last 31 days.";
+}
 // Which client, engagement and task each calendar and organization goes to.
 function matchingFields() {
   const { calendars, domains } = matchingLists();
   if (!calendars.length && !domains.length) return "";
   const rule = (key) => workspace.rules[key] ?? "";
-  return '<fieldset class="pull"><legend>Calendar defaults</legend>' +
+  const note = (c) => (calendarFound(c) ? '<small class="field-note">' + esc(calendarFound(c)) + "</small>" : "");
+  return '<fieldset class="pull"><legend>Your calendars</legend>' +
     hint("A meeting goes to the task you confirmed for its recurring series, then to its attendees’ organization, then to its calendar’s default. Billable follows the engagement.") +
+    (calendars.length ? "" : hint("No calendars found yet.")) +
     calendars.map((c, i) => field(c, select("cal" + i,
       opt("", "No default (choose each time)", rule("calendar:" + c)) +
-      opt(D.SKIP, "Don’t offer these meetings", rule("calendar:" + c)) + taskChoices(rule("calendar:" + c))))).join("") +
+      opt(D.SKIP, "Don’t offer these meetings", rule("calendar:" + c)) + taskChoices(rule("calendar:" + c))) + note(c))).join("") +
     "</fieldset>" +
     (domains.length
       ? '<fieldset class="pull"><legend>Organizations</legend>' +
@@ -827,7 +875,6 @@ function applyMeetings(d, before = [], fillTime = false) {
     Object.assign(d, defaultPick(suggested));
     if (d.client !== before) d.clientFrom = D.context(workspace, suggested).client?.name || "";
     d.billable = workspace.engagements.find((x) => x.id === d.engagement)?.billable !== false;
-    d.billingStatus = "";
   }
 }
 // The day's meetings sit under the notes. Meetings for the chosen client come first; the rest wait behind a link.
@@ -867,7 +914,7 @@ function entryDialog(id, copy, meetingId) {
     date,
     endDate: e?.end != null ? moveEndDate(D.day(e.end), e.date, date) : "",
     mode: e?.start != null ? "exact" : "duration",
-    minutes: e ? String(Math.round(e.minutes * 100) / 100) + "m" : "",
+    minutes: e ? D.durationText(e.minutes) : "",
     note: e?.note || "",
     start: e?.start != null ? D.clock(e.start) : "09:00",
     end: e?.end != null ? D.clock(e.end) : "10:00",
@@ -875,7 +922,6 @@ function entryDialog(id, copy, meetingId) {
     billable: e
       ? e.billable
       : workspace.engagements.find((x) => x.id === picks.engagement)?.billable !== false,
-    billingStatus: e && !copy ? D.billingStatus(e) : "",
     custom: e?.custom || "",
     vacationStatus: copy ? "Approved" : e?.vacationStatus || e?.original?.status || "Approved",
     // An entry opened inside a client, or an existing one, keeps its client when meetings are ticked.
@@ -893,6 +939,10 @@ function entryDialog(id, copy, meetingId) {
     "", id ? "Save changes" : "Save entry", id ? button("delete-entry", "Delete entry", "danger-text", id) : "");
   Object.assign(view, { id, data, copy });
   drawEntry();
+  // Start typing the time straight away.
+  const time = form.elements.minutes || form.elements.start;
+  time?.focus();
+  time?.select();
 }
 function drawEntry() {
   const d = view.data,
@@ -908,8 +958,10 @@ function drawEntry() {
         select("mode", opt("duration", "Duration", d.mode) + opt("exact", "Start and end", d.mode)),
       ),
     ) +
+    (D.isPlanned(d) ? hint("Dated after today, so this is planned time. Reports count it once its day arrives.") : "") +
     (d.mode === "duration"
-      ? field("Duration", input("minutes", d.minutes, "text", 'required placeholder="25m or 1h 15m"'))
+      ? field("Duration", input("minutes", d.minutes, "text", 'required autocomplete="off" placeholder="1h 30m, 1:30, 1.5 or 90m"') +
+          '<small class="field-note" id="duration-read" aria-live="polite"></small>')
       : two(
           field("Start", input("start", d.start, "text", clockAttrs)),
           field("End", input("end", d.end, "text", clockAttrs)),
@@ -931,14 +983,26 @@ function drawEntry() {
     '<label class="check"><input type="checkbox" name="billable"' +
     (d.billable ? " checked" : "") +
     ">Billable</label>" +
-    field("Billing status", select("billingStatus", (d.billable ? ["Unbilled", "Billed", "Not tracked"] :
-      ["Not billable", "Not tracked"]).map(status => opt(status, status,
-        d.billingStatus || (d.billable ? "Unbilled" : "Not billable"))).join(""))) +
     (e?.original && !view.copy
-      ? hint("Original tracker · " + [e.original.type, e.original.status, e.original.billingStatus].join(" · ") +
+      ? hint("Original tracker · " + [e.original.type, e.original.status].join(" · ") +
           (e.original.manualGrossHours != null ? " · " + e.original.manualGrossHours + " gross hours in workbook" : ""))
       : "");
   fitNote();
+  readDuration();
+}
+// Under the duration box: how Daybook reads what has been typed so far.
+function readDuration() {
+  const box = form.elements.minutes,
+    out = $("#duration-read");
+  if (!box || !out) return;
+  const text = box.value.trim(),
+    minutes = D.duration(text);
+  out.classList.toggle("warning", Boolean(text) && !minutes);
+  out.textContent = !text
+    ? ""
+    : !minutes
+      ? "Not a duration yet. Try 1h 30m, 1:30, 1.5 or 90m."
+      : "Saves as " + D.hours(minutes) + (/^\d+$/.test(text) ? ". For hours, type " + text + "h." : ".");
 }
 // The notes box grows with its lines, up to part of the window, so meeting lines and typed work stay in view.
 function fitNote() {
@@ -949,6 +1013,7 @@ function fitNote() {
 }
 form.addEventListener("input", (event) => {
   if (event.target.name === "note") fitNote();
+  if (event.target.name === "minutes") readDuration();
 });
 function entryTimestamp(date, clock, previous) {
   const stamp = D.stamp(date, clock);
@@ -1000,11 +1065,11 @@ function saveEntry(s, d, pulled = { meetings: [], remember: [] }) {
     }
     if (!Number.isFinite(minutes) || minutes <= 0 || breakMinutes < 0)
       throw Error("End must follow start, with a break shorter than the work period.");
-  } else if (existing && existing.start == null && d.minutes === String(Math.round(existing.minutes * 100) / 100) + "m") {
+  } else if (existing && existing.start == null && d.minutes === D.durationText(existing.minutes)) {
     minutes = existing.minutes;
     breakMinutes = existing.breakMinutes;
   }
-  if (minutes <= 0) throw Error("Enter a duration such as 25m or 1h 15m.");
+  if (minutes <= 0) throw Error("Enter a duration such as 1h 30m, 1:30, 1.5 or 90m.");
   const record = {
     id: existing?.id || D.uid(),
     task: task.id,
@@ -1014,7 +1079,6 @@ function saveEntry(s, d, pulled = { meetings: [], remember: [] }) {
     end,
     breakMinutes,
     billable: !!d.billable,
-    billingStatus: d.billingStatus,
     note: d.note.trim(),
     custom: d.custom || "",
     customLabel:
@@ -1029,6 +1093,32 @@ function saveEntry(s, d, pulled = { meetings: [], remember: [] }) {
   if (existing) Object.assign(existing, record);
   else s.entries.push(record);
   return record.date;
+}
+// A timer left running: set when the work really started and ended, or throw the timer away.
+const longTimer = () => Boolean(workspace.timer) && Date.now() - workspace.timer.started >= 12 * 3600000;
+function timerDialog(reason) {
+  const t = workspace.timer;
+  if (!t) return notice("No timer is running.");
+  const { client, task } = D.context(workspace, t.task);
+  const now = Date.now();
+  modal("timer", "Adjust the running timer",
+    '<p class="manage-group"><strong>' + esc(client.name + " / " + task.name) + "</strong></p>" +
+    hint((reason ? reason + " " : "") + "Running for " + D.hours((now - t.started) / 60000) +
+      ". Set when the work started and ended, then record it. Time that crosses midnight is split by day.") +
+    two(field("Started on", input("startDate", D.day(t.started), "date", "required")),
+      field("Start", input("start", D.clock(t.started), "text", clockAttrs))) +
+    two(field("Ended on", input("endDate", D.day(now), "date", "required")),
+      field("End", input("end", D.clock(now), "text", clockAttrs))),
+    "Record time", button("timer-discard", "Discard timer", "danger-text"));
+}
+function saveTimer(s, data) {
+  if (!s.timer) throw Error("The timer is no longer running.");
+  const started = D.stamp(data.startDate, clock24(data.start)),
+    ended = D.stamp(data.endDate, clock24(data.end));
+  if (!Number.isFinite(started) || !Number.isFinite(ended) || ended <= started) throw Error("End must follow start.");
+  if (ended > Date.now() + 60000) throw Error("Choose an end time that has already passed.");
+  s.timer.started = started;
+  D.stop(s, ended);
 }
 // Skipping a meeting: dismiss it, ignore its series, or mark it recorded inside time you already have.
 // New time comes only from Record, so every entry made from a meeting goes through the full entry form.
@@ -1076,11 +1166,11 @@ function captureFields() {
   if (view.type === "entry") d.meetings = pulled.meetings;
 }
 form.addEventListener("change", (event) => {
-  if (!["entry", "meeting"].includes(view?.type)) return;
   const name = event.target.name;
   if (name === "start" || name === "end") {
     try { event.target.value = clock24(event.target.value); } catch {}
   }
+  if (!["entry", "meeting"].includes(view?.type)) return;
   if (view.type === "entry" && name === "date" && event.target.value) {
     const endDate = form.elements.endDate;
     const moved = moveEndDate(endDate ? endDate.value : view.data.endDate, view.data.date, event.target.value);
@@ -1116,7 +1206,6 @@ form.addEventListener("change", (event) => {
   if (name === "task") d.link = "";
   if (name === "client" || name === "engagement")
     d.billable = workspace.engagements.find((e) => e.id === d.engagement)?.billable !== false;
-  if (["client", "engagement", "billable"].includes(name)) d.billingStatus = "";
   if (name === "link" && d.link)
     Object.assign(d, defaultPick(workspace.entries.find((e) => e.id === d.link).task));
   if (view.type === "entry") drawEntry();
@@ -1132,20 +1221,30 @@ form.addEventListener("submit", (event) => {
   }
   if (view.type === "restore-backup") return persist(() => view.restored, "", () => location.reload());
   if (view.type === "vacation-booking" || view.type === "vacation-allowance") return saveVacationForm(data);
+  if (view.type === "timer") return change((s) => saveTimer(s, data), "Time recorded.", closeDialog);
   if (view.type === "settings") {
-    const switched = workspace.settings.outlook !== (data.outlook === "outlook");
     void change(
       (s) => {
         const target = D.duration(data.target);
         if (!target || target > 1440) throw Error("Use a target of up to 24 hours.");
-        s.settings = { target, home: data.home, outlook: data.outlook === "outlook" };
-        saveMatching(s, data);
+        s.settings = { ...s.settings, target, home: data.home };
       },
       "Settings saved.",
+      closeDialog,
+    );
+  } else if (view.type === "calendars") {
+    const switched = workspace.settings.outlook !== (data.outlook === "outlook");
+    void change(
+      (s) => {
+        s.settings = { ...s.settings, outlook: data.outlook === "outlook" };
+        saveMatching(s, data);
+      },
+      "Calendar sources saved.",
       () => {
         closeDialog();
         if (switched) {
           meetings = [];
+          calendarList = [];
           calendarStatus = "Checking calendar…";
           renderMeetings();
         }
@@ -1230,21 +1329,22 @@ document.addEventListener("click", (event) => {
     $("#report-client").value = id;
     return renderCompanyReport();
   }
-  if (action === "report-month") {
-    setReportMonth(D.day());
-    return renderCompanyReport();
-  }
-  if (action === "report-all-dates") {
-    const dates = workspace.entries.map(e => e.date).sort();
-    if (dates.length) {
-      $("#report-from").value = dates[0];
-      $("#report-to").value = dates.at(-1);
-    }
-    return renderCompanyReport();
-  }
+  if (action.startsWith("report-") && reportPeriodAction(action)) return;
   if (action === "report-excel" || action === "report-print") return void exportCompanyReport(action);
   if (action === "close") return closeDialog();
   if (action === "settings") return settings();
+  if (action === "sources") {
+    $("#sidebar").classList.remove("open");
+    return calendarSources();
+  }
+  if (action === "sources-refresh") {
+    b.disabled = true;
+    return void checkCalendar().then(() => {
+      if (view?.type === "calendars") calendarSources();
+    });
+  }
+  if (action === "timer-edit") return timerDialog();
+  if (action === "timer-discard") return void change((s) => { s.timer = null; }, "Timer discarded. No time was recorded.", closeDialog);
   if (action === "delete-entry") {
     const entry = workspace.entries.find(row => row.id === id);
     if (!entry) return;
@@ -1292,6 +1392,8 @@ document.addEventListener("click", (event) => {
     render();
     return;
   }
+  if ((action === "stop" || action === "start" || action === "start-client") && longTimer())
+    return timerDialog(action === "stop" ? "This timer has been left running." : "Finish the timer that was left running first.");
   if (action === "start" || action === "start-client") {
     const taskId = $("#timer-task")?.value;
     return void change(
@@ -1346,7 +1448,7 @@ document.addEventListener("change", (event) => {
     return renderVacation();
   }
   if (event.target.id === "timer-task") timerPicks.set(scope, event.target.value);
-  if (pageName === "reports" && event.target.closest(".report-filters")) renderCompanyReport();
+  if (pageName === "reports" && event.target.closest(".report-filters")) reportFilterChanged(event.target);
 });
 window.addEventListener("hashchange", () => {
   pageName = pageFromUrl();

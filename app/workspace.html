@@ -47,6 +47,9 @@
         <button id="setup-nav" class="nav-row" data-action="setup">
           <span data-icon="guide"></span>Workspace setup
         </button>
+        <button class="nav-row" data-action="sources">
+          <span data-icon="calendar"></span>Calendar sources
+        </button>
         <button class="nav-row" data-action="settings">
           <span data-icon="settings"></span>Workspace settings
         </button>
@@ -92,7 +95,7 @@
             </button>
           </div>
           <div class="cover-stats">
-            <div><strong id="recorded">—</strong><span class="cover-unit">recorded</span></div>
+            <div><strong id="recorded">—</strong><span class="cover-unit" id="recorded-unit">recorded</span></div>
             <span id="remaining"></span>
           </div>
           <div id="bar" class="bar" role="img"></div>
@@ -110,14 +113,17 @@
           <section class="panel" id="meeting-panel">
             <div class="panel-head">
               <h2><span class="panel-icon" data-icon="calendar"></span>Not yet recorded</h2>
-              <button
-                class="icon-button"
-                data-action="refresh"
-                title="Check calendar now"
-                aria-label="Check calendar now"
-              >
-                <span data-icon="refresh"></span>
-              </button>
+              <div class="panel-tools">
+                <button class="text-button" data-action="sources">Calendar sources</button>
+                <button
+                  class="icon-button"
+                  data-action="refresh"
+                  title="Check calendar now"
+                  aria-label="Check calendar now"
+                >
+                  <span data-icon="refresh"></span>
+                </button>
+              </div>
             </div>
             <div id="meetings"></div>
             <div id="calendar-status" class="calendar-status"></div>
@@ -146,22 +152,25 @@
         <div class="setup-topics">
           <section class="panel">
             <h2>Record your time</h2>
-            <p>Select a client and choose <strong>Start timer</strong> to track work as you go. Choose <strong>End timer</strong> to save. Use <strong>Quick entry</strong> to record hours for any date, including work you have planned. Select a saved entry’s duration to edit it.</p>
+            <p>Select a client and choose <strong>Start timer</strong> to track work as you go. Choose <strong>End timer</strong> to save. Use <strong>Quick entry</strong> to record hours for any date. Type a duration the way you think of it: <strong>1h 30m</strong>, <strong>1:30</strong>, <strong>1.5</strong> or <strong>90m</strong>. Time dated after today is saved as planned, and reports count it once its day arrives. Select a saved entry’s duration to edit it. If a timer was left running, choose <strong>Adjust</strong> to set when the work ended, or to discard it.</p>
             <button class="subtle" data-action="daily">Open Daily Workspace</button>
           </section>
           <section class="panel">
-            <h2>Set your hours and calendar</h2>
-            <p>Choose a daily time target and the client you want to see when Daybook opens. The <strong>Not yet recorded</strong> list starts with sample meetings. <span id="outlook-guide" hidden>To use your own, choose <strong>Classic Outlook on this PC</strong> as the calendar source and sign in to classic Outlook for Windows.</span></p>
-            <button class="subtle" data-action="settings">Open workspace settings</button>
+            <h2>Set your hours and calendars</h2>
+            <p>In <strong>Workspace settings</strong>, choose a daily time target and the client you want to see when Daybook opens. The <strong>Not yet recorded</strong> list starts with sample meetings. <span id="outlook-guide" hidden>To use your own, open <strong>Calendar sources</strong>, choose <strong>Classic Outlook on this PC</strong> and sign in to classic Outlook for Windows. Every calendar Outlook holds is listed there, so you can see a new one and choose the client it goes to.</span></p>
+            <div class="setup-actions">
+              <button class="subtle" data-action="settings">Open workspace settings</button>
+              <button class="subtle" data-action="sources">Open calendar sources</button>
+            </div>
           </section>
           <section class="panel">
             <h2>Pull in meetings</h2>
-            <p>Meetings from your synchronized Outlook calendars are not added to the calendar on their own. Open <strong>Quick entry</strong> and tick meetings under <strong>Add meetings to notes</strong>, below the notes. Each one adds its time and title as a line in the notes. Your entry’s own time does not change. Meetings you have not recorded yet are listed under <strong>Not yet recorded</strong>. Choose which client, engagement and task each calendar or organization goes to in <strong>Workspace settings</strong>.</p>
+            <p>Meetings from your synchronized Outlook calendars are not added to the calendar on their own. Open <strong>Quick entry</strong> and tick meetings under <strong>Add meetings to notes</strong>, below the notes. Each one adds its time and title as a line in the notes. Your entry’s own time does not change. Meetings you have not recorded yet are listed under <strong>Not yet recorded</strong>. Choose which client, engagement and task each calendar or organization goes to in <strong>Calendar sources</strong>.</p>
             <button class="subtle" data-action="calendar">Open calendar</button>
           </section>
           <section class="panel">
             <h2>Report by company</h2>
-            <p>Choose a company and date range to see its hours and work notes. Use <strong>Download Excel</strong> or <strong>Print / PDF</strong> to share that company’s report.</p>
+            <p>Choose a company and a period: a month, two weeks or a week. The arrows step to the period before or after, and Daybook opens on the current one next time. Each entry shows whether it is billable. Use <strong>Download Excel</strong> or <strong>Print / PDF</strong> to share that company’s report.</p>
             <button class="subtle" data-action="reports">Open company reports</button>
           </section>
           <section class="panel">
@@ -201,7 +210,7 @@
           </div>
           <div class="calendar-weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
           <div id="calendar-grid" class="calendar-grid" role="group" aria-label="Calendar dates"></div>
-          <div class="calendar-summary"><div id="calendar-totals"></div><div class="calendar-key"><span><i></i>Recorded</span></div></div>
+          <div class="calendar-summary"><div id="calendar-totals"></div><div class="calendar-key"><span><i></i>Recorded</span><span class="planned-key"><i></i>Planned</span></div></div>
         </div>
         <div id="calendar-copy" class="calendar-copy" role="status" hidden></div>
         <div class="calendar-agenda-heading">
@@ -239,11 +248,22 @@
         </div>
         <div class="report-filters">
           <label class="field">Company<select id="report-client"></select></label>
+          <label class="field">Period<select id="report-period">
+            <option value="month">Month</option>
+            <option value="14">Two weeks</option>
+            <option value="7">Week</option>
+            <option value="custom">Custom dates</option>
+          </select></label>
           <label class="field">From<input id="report-from" type="date" required /></label>
           <label class="field">Through<input id="report-to" type="date" required /></label>
-          <button class="text-button" data-action="report-month">This month</button>
+          <div class="report-steps" role="group" aria-label="Move between periods">
+            <button class="icon-button" data-action="report-prev" title="Previous period" aria-label="Previous period">‹</button>
+            <button class="subtle" data-action="report-current">Current</button>
+            <button class="icon-button" data-action="report-next" title="Next period" aria-label="Next period">›</button>
+          </div>
           <button class="text-button" id="report-all-dates" data-action="report-all-dates" hidden>All dates</button>
         </div>
+        <p id="report-period-note" class="hint"></p>
         <p id="report-error" role="alert"></p>
         <div id="report-result"></div>
         <details id="original-records" hidden>

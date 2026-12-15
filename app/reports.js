@@ -1,17 +1,80 @@
 "use strict";
 
-function setReportMonth(anchor) {
-  const first = new Date(anchor + "T12:00:00");
-  first.setDate(1);
-  const last = new Date(first);
-  last.setMonth(last.getMonth() + 1, 0);
-  $("#report-from").value = D.day(first);
-  $("#report-to").value = D.day(last);
+// The report page steps through reporting periods: months, or runs of days such as two weeks. The cycle is
+// kept in workspace settings, so the page opens on the current period. Custom dates last for the visit.
+let reportCustom = false;
+const reportCycleNow = () => workspace.settings.reportCycle || { unit: "month" };
+const sameCycle = (a, b) => a.unit === b.unit && a.length === b.length && a.anchor === b.anchor;
+function showReportPeriod({ from, through }) {
+  $("#report-from").value = from;
+  $("#report-to").value = through;
+}
+function saveReportCycle(cycle, date) {
+  reportCustom = false;
+  showReportPeriod(D.reportPeriod(cycle, date));
+  if (sameCycle(cycle, reportCycleNow())) return renderCompanyReport();
+  void change((s) => {
+    s.settings.reportCycle = cycle;
+  });
+}
+// Sunday on or before a date: where a week or two-week period starts until From says otherwise.
+const weekStart = (date) => D.shiftDate(date, -new Date(date + "T12:00:00").getDay());
+function reportFilterChanged(target) {
+  const from = $("#report-from").value,
+    through = $("#report-to").value,
+    cycle = reportCycleNow();
+  if (target.id === "report-period") {
+    const length = Number(target.value);
+    if (target.value === "custom") reportCustom = true;
+    else if (target.value === "month") return saveReportCycle({ unit: "month" }, from || D.day());
+    else
+      return saveReportCycle(
+        { unit: "days", length, anchor: cycle.length === length ? cycle.anchor : weekStart(from || D.day()) },
+        from || D.day(),
+      );
+  }
+  // In a week or two-week cycle, a new From date is where periods start from now on.
+  if (target.id === "report-from" && from && !reportCustom && cycle.unit === "days")
+    return saveReportCycle({ ...cycle, anchor: from }, from);
+  if (target.id === "report-from" || target.id === "report-to") reportCustom = true;
+  renderCompanyReport();
+}
+function reportPeriodAction(action) {
+  const { from, through, valid } = reportSelection();
+  if (action === "report-current") {
+    reportCustom = false;
+    showReportPeriod(D.reportPeriod(reportCycleNow(), D.day()));
+  } else if (action === "report-prev" || action === "report-next") {
+    if (!valid) return true;
+    const cycle = reportCustom ? D.reportCycle(from, through) : reportCycleNow();
+    showReportPeriod(D.reportPeriod(cycle, from, action === "report-prev" ? -1 : 1));
+  } else if (action === "report-all-dates") {
+    const dates = workspace.entries.map((e) => e.date).sort();
+    if (dates.length) {
+      reportCustom = true;
+      showReportPeriod({ from: dates[0], through: dates.at(-1) });
+    }
+  } else return false;
+  renderCompanyReport();
+  return true;
+}
+function renderReportPeriod() {
+  const cycle = reportCycleNow();
+  const known = cycle.unit === "month" || [7, 14].includes(cycle.length);
+  $("#report-period").value = reportCustom || !known ? "custom" : cycle.unit === "month" ? "month" : String(cycle.length);
+  $("#report-period-note").textContent =
+    reportCustom || !known
+      ? "Custom dates. The arrows move by the same number of days. Choose a period to return to your usual cycle."
+      : cycle.unit === "month"
+        ? ""
+        : (cycle.length === 14 ? "Two-week" : "Weekly") + " periods start on " +
+          dateText(D.reportPeriod(cycle, $("#report-from").value || D.day()).from, { weekday: "long", month: "long", day: "numeric" }) +
+          ". To start them on another day, change From.";
 }
 
 function openCompanyReports() {
   navigatePage("reports");
-  if (!$("#report-from").value) setReportMonth(selectedDate);
+  if (!$("#report-from").value) showReportPeriod(D.reportPeriod(reportCycleNow(), selectedDate));
   renderCompanyOptions(scope);
   render();
 }
@@ -175,6 +238,7 @@ function renderCompanyReport() {
   if (originalRecords) originalRecords.hidden = !workspace.originalTracker || Boolean(client);
   output.classList.toggle("single-company", Boolean(client && valid));
   $("#report-error").textContent = valid ? "" : "Choose a start date on or before the end date.";
+  renderReportPeriod();
   if (!valid) {
     output.innerHTML = "";
     return;
@@ -202,12 +266,15 @@ function renderCompanyReport() {
   if (client) {
     table = report.rows.length
       ? reportTable(
-          ["Date", "Engagement / task", "Work notes", "Time", "Billing status"],
+          ["Date", "Engagement / task", "Work notes", "Time", "Billable"],
           report.rows
             .map(
-              ({ entry, engagement, task }) =>
-                "<tr><td>" +
+              ({ entry, engagement, task, planned }) =>
+                "<tr" +
+                (planned ? ' class="planned"' : "") +
+                "><td>" +
                 esc(entry.date) +
+                (planned ? "<br><small>Planned</small>" : "") +
                 "</td><td><strong>" +
                 esc(task.name) +
                 "</strong><br><small>" +
@@ -217,7 +284,7 @@ function renderCompanyReport() {
                 "</td><td>" +
                 esc(D.hours(entry.minutes)) +
                 "</td><td>" +
-                esc(D.billingStatus(entry)) +
+                (entry.billable ? "Yes" : "No") +
                 "</td></tr>",
             )
             .join(""),
@@ -226,10 +293,10 @@ function renderCompanyReport() {
   } else {
     table = report.groups.length
       ? reportTable(
-          ["Company", "Entries", "Recorded", "Billable", "Unbilled"],
+          ["Company", "Entries", "Recorded", "Billable", "Non-billable", ...(report.planned ? ["Planned"] : [])],
           report.groups
             .map(
-              ({ client, minutes, billable, unbilled, count }) =>
+              ({ client, minutes, billable, planned, count }) =>
                 "<tr><td>" +
                 button("report-company", client.name, "text-button", client.id) +
                 "</td><td>" +
@@ -237,8 +304,12 @@ function renderCompanyReport() {
                 "</td><td>" +
                 esc(D.hours(minutes)) +
                 "</td><td>" +
-                esc(D.hours(billable)) + "</td><td>" + esc(D.hours(unbilled)) +
-                "</td></tr>",
+                esc(D.hours(billable)) +
+                "</td><td>" +
+                esc(D.hours(minutes - billable)) +
+                "</td>" +
+                (report.planned ? "<td>" + esc(D.hours(planned)) + "</td>" : "") +
+                "</tr>",
             )
             .join(""),
         )
@@ -250,9 +321,12 @@ function renderCompanyReport() {
     '<div class="report-stats">' +
     metric("Recorded", report.minutes) +
     metric("Billable", report.billable) +
-    metric("Unbilled", report.unbilled) +
     metric("Non-billable", report.minutes - report.billable) +
+    (report.planned ? metric("Planned", report.planned) : "") +
     "</div>" +
+    (report.planned
+      ? '<p class="report-planned-note">Planned time is dated after today. It is listed, and joins the totals once its day arrives.</p>'
+      : "") +
     table +
     "</section>";
 }
@@ -293,43 +367,48 @@ async function exportCompanyReport(action) {
   const report = D.companyReport(workspace, client.id, from, through);
   try {
     const xlsx = await loadWorkbookLibrary();
+    const columns = ["Date", "Engagement", "Task", "Start", "End", "Break (minutes)"];
+    const cells = ({ entry, engagement, task }) => [
+      entry.date,
+      engagement.name,
+      task.name,
+      entry.start != null ? D.clock(entry.start) : "",
+      entry.end != null ? D.clock(entry.end) : "",
+      entry.breakMinutes || 0,
+    ];
+    const head = [["Time report", client.name], ["From", from, "Through", through], []];
+    const recorded = report.rows.filter((row) => !row.planned),
+      planned = report.rows.filter((row) => row.planned);
     const data = [
-      ["Time report", client.name],
-      ["From", from, "Through", through],
-      [],
-      [
-        "Date",
-        "Engagement",
-        "Task",
-        "Start",
-        "End",
-        "Break (minutes)",
-        "Recorded hours",
-        "Billable hours",
-        "Work notes",
-        "Billing status",
-        "Unbilled hours",
-      ],
-      ...report.rows.map(({ entry, engagement, task }) => [
-        entry.date,
-        engagement.name,
-        task.name,
-        entry.start != null ? D.clock(entry.start) : "",
-        entry.end != null ? D.clock(entry.end) : "",
-        entry.breakMinutes || 0,
-        entry.minutes / 60,
-        entry.billable ? entry.minutes / 60 : 0,
-        reportNote(entry),
-        D.billingStatus(entry),
-        entry.billable && D.billingStatus(entry) === "Unbilled" ? entry.minutes / 60 : 0,
+      ...head,
+      [...columns, "Recorded hours", "Billable hours", "Work notes", "Billable"],
+      ...recorded.map((row) => [
+        ...cells(row),
+        row.entry.minutes / 60,
+        row.entry.billable ? row.entry.minutes / 60 : 0,
+        reportNote(row.entry),
+        row.entry.billable ? "Yes" : "No",
       ]),
-      ["Total", "", "", "", "", "", report.minutes / 60, report.billable / 60, "", "", report.unbilled / 60],
+      ["Total", "", "", "", "", "", report.minutes / 60, report.billable / 60, "", ""],
     ];
     const sheet = xlsx.utils.aoa_to_sheet(data);
-    sheet["!cols"] = [12, 25, 25, 8, 8, 16, 17, 17, 50, 16, 17].map((wch) => ({ wch }));
-    for (let row = 5; row <= data.length; row++) for (const col of ["G", "H", "K"]) sheet[col + row].z = "0.00";
+    sheet["!cols"] = [12, 25, 25, 8, 8, 16, 17, 17, 50, 10].map((wch) => ({ wch }));
+    for (let row = 5; row <= data.length; row++) for (const col of ["G", "H"]) sheet[col + row].z = "0.00";
     const workbook = xlsx.utils.book_new();
     xlsx.utils.book_append_sheet(workbook, sheet, "Time report");
+    if (planned.length) {
+      // Planned time has its own sheet, so the report's totals hold only work already done.
+      const later = [
+        ...head,
+        [...columns, "Planned hours", "Work notes", "Billable"],
+        ...planned.map((row) => [...cells(row), row.entry.minutes / 60, reportNote(row.entry), row.entry.billable ? "Yes" : "No"]),
+        ["Total", "", "", "", "", "", report.planned / 60, "", ""],
+      ];
+      const plan = xlsx.utils.aoa_to_sheet(later);
+      plan["!cols"] = [12, 25, 25, 8, 8, 16, 17, 50, 10].map((wch) => ({ wch }));
+      for (let row = 5; row <= later.length; row++) plan["G" + row].z = "0.00";
+      xlsx.utils.book_append_sheet(workbook, plan, "Planned");
+    }
     const name = client.name.replace(/[<>:"/\\|?*\x00-\x1f]/g, "-").trim() || "Company";
     xlsx.writeFile(workbook, name + " - " + from + " to " + through + ".xlsx");
   } catch (error) {

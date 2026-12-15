@@ -56,9 +56,9 @@ async function calendar(workspace) {
       { timeout: 25000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 },
     )
       .then(({ stdout }) => {
-        const events = JSON.parse(stdout.replace(/^\uFEFF/, "").trim());
-        if (!Array.isArray(events)) throw Error("Invalid calendar response");
-        const value = { source: "Classic Outlook", events: mergeMeetings(events) };
+        const found = JSON.parse(stdout.replace(/^\uFEFF/, "").trim());
+        if (!Array.isArray(found?.events) || !Array.isArray(found.calendars)) throw Error("Invalid calendar response");
+        const value = { source: "Classic Outlook", events: mergeMeetings(found.events), calendars: found.calendars };
         cache = { time: Date.now(), value };
         return value;
       })

@@ -22,11 +22,11 @@ For everyday tracking, the [Daybook 0.4.1 desktop downloads](https://github.com/
 2. In the sidebar, open **Workspace setup → Add a client**. Enter a name, click **Add client**, then **Done**. Daybook creates a **General** engagement for you.
 3. Select your client in the sidebar. Click **Start timer** when you begin and **End timer** when you finish. Open **Calendar** and select today to see your saved entry.
 
-Use **Quick entry** to record hours for any date, including future work. Choose or create a task, enter a duration or start and end times, and click **Save entry**. Select its duration to revise it later.
+Use **Quick entry** to record hours for any date. Choose or create a task, enter a duration or start and end times, and click **Save entry**. Type a duration the way you think of it: `1h 30m`, `1:30`, `1.5` or `90m`. Time dated after today is saved as planned, and reports count it once its day arrives. Select an entry’s duration to revise it later.
 
 ## Track a day across clients
 
-Pin tasks you repeat, such as design reviews or supplier interviews. Starting another task closes the previous timer. **Daily coverage** adds up recorded time across clients. The screenshots below use fictional clients. Your own client list and time ledger start empty.
+Pin tasks you repeat, such as design reviews or supplier interviews. Starting another task closes the previous timer. If a timer was left running, **Adjust** sets when the work ended. **Daily coverage** adds up recorded time across clients. The screenshots below use fictional clients. Your own client list and time ledger start empty.
 
 ![Daily Workspace with a timer running for Tidemark Studio, 4 hours 15 minutes recorded across three clients, pinned tasks, and meetings not yet recorded.](docs/images/daily-workspace.png)
 
@@ -38,11 +38,11 @@ Open **Calendar → Week**. The example shows **6h** across three clients. Selec
 
 ## Report client hours
 
-Open **Company reports**, choose a **Company**, and set **From** and **Through**. Both dates count. For a two-week report, choose a start date and an end date 13 days later. The example runs from November 19 through December 2. You can use the same fields for any billing period.
+Open **Company reports** and choose a **Company** and a **Period**: a month, two weeks or a week. The arrows step to the period before or after, and Daybook opens on the current period next time. To start two-week periods on a particular day, set **From** to that day. For any other range, choose **Custom dates** and set **From** and **Through**; both dates count. The example runs from November 19 through December 2.
 
-![Tidemark Studio company report for November 19–December 2, 2026. Six entries total 7 hours 15 minutes, with 6 hours 30 minutes billable and 5 hours 15 minutes unbilled. The company, dates, and export buttons are visible.](docs/images/biweekly-company-report.png)
+![Tidemark Studio company report for November 19–December 2, 2026. Six entries total 7 hours 15 minutes, with 6 hours 30 minutes billable and 45 minutes non-billable. The company, two-week period, dates, and export buttons are visible.](docs/images/biweekly-company-report.png)
 
-Here, Tidemark Studio has **7h 15m recorded**, **6h 30m billable**, and **5h 15m unbilled**. **Download Excel** gives you the numbers in a spreadsheet. **Print / PDF** gives the client a page with their dates, hours, and work notes. [See the client’s copy](docs/getting-started.md#export-one-companys-report)
+Here, Tidemark Studio has **7h 15m recorded**, of which **6h 30m is billable**. Each entry shows whether it is billable. **Download Excel** gives you the numbers in a spreadsheet. **Print / PDF** gives the client a page with their dates, hours, and work notes. [See the client’s copy](docs/getting-started.md#export-one-companys-report)
 
 ## Data, meetings, and backups
 

@@ -39,7 +39,7 @@ globalThis.daybookDemo = {
     workspace.entries = entries.map(([offset, task, minutes, note], index) => ({
       id: "journal-entry-" + index, date: Daybook.shiftDate(today, offset), task,
       minutes, note, billable: task !== "planning" && offset !== -2,
-      billingStatus: offset === -9 ? "Billed" : undefined, start: null, end: null, source: "Manual", refs: [],
+      start: null, end: null, source: "Manual", refs: [],
     }));
     return workspace;
   },

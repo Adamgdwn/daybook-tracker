@@ -14,23 +14,24 @@ function placeDayPanels(destination) {
 }
 
 function calendarItems(dates) {
-  const days = new Map(dates.map((date) => [date, { items: [], minutes: 0 }]));
+  const today = D.day();
+  const days = new Map(dates.map((date) => [date, { items: [], minutes: 0, planned: date > today }]));
   for (const entry of workspace.entries) {
     const day = days.get(entry.date);
     if (!day || !scoped(entry.task)) continue;
     const { task, client } = D.context(workspace, entry.task);
     day.minutes += entry.minutes;
-    day.items.push({ id: entry.id, client, kind: "recorded", label: task.name, time: entry.start == null ? "" : D.clock(entry.start), detail: D.hours(entry.minutes) });
+    day.items.push({ id: entry.id, client, kind: "recorded", planned: day.planned, label: task.name, time: entry.start == null ? "" : D.clock(entry.start), detail: D.hours(entry.minutes) });
   }
-  // This is a reporting calendar: it shows recorded time only. Unrecorded meetings wait in
-  // "Not yet recorded" and in the entry form until they are pulled into an entry.
+  // This is a reporting calendar: it shows saved time only, and time dated after today as planned.
+  // Unrecorded meetings wait in "Not yet recorded" and in the entry form until they are pulled into an entry.
   for (const day of days.values()) day.items.sort((a, b) => (a.time || "24:00").localeCompare(b.time || "24:00"));
   return days;
 }
 
 function calendarChip(item) {
-  const label = [item.detail, item.label, item.client?.name || "Unassigned meeting"].join(" · ");
-  return '<button type="button" class="cal-chip ' + item.kind + '" style="--tone:' + tone(item.client) +
+  const label = [item.detail, item.label, item.client?.name || "Unassigned meeting", ...(item.planned ? ["planned"] : [])].join(" · ");
+  return '<button type="button" class="cal-chip ' + item.kind + (item.planned ? " planned" : "") + '" style="--tone:' + tone(item.client) +
     '" data-action="cal-item" data-kind="' + item.kind + '" data-id="' + esc(item.id) +
     '" title="' + esc(label) + '" aria-label="' + esc(item.kind + " · " + label) + '"' +
     (item.kind === "recorded" ? ' draggable="true"' : "") + '><i></i><span>' +
@@ -40,7 +41,7 @@ function calendarChip(item) {
 function calendarCell(date, day, today) {
   const selected = date === selectedDate;
   const outside = calendarMode === "month" && date.slice(0, 7) !== selectedDate.slice(0, 7);
-  const label = dateText(date, weekdayDate) + ", " + D.hours(day.minutes) + " recorded, " + day.items.length + " items";
+  const label = dateText(date, weekdayDate) + ", " + D.hours(day.minutes) + (day.planned ? " planned, " : " recorded, ") + day.items.length + " items";
   const limit = calendarMode === "week" ? 6 : 2;
   return '<div class="cal-cell' + (outside ? " outside" : "") + (selected ? " selected" : "") +
     (date === today ? " today" : "") + '" data-cell-date="' + date + '"><button class="cal-day" data-action="cal-day" data-id="' +
@@ -69,22 +70,26 @@ function renderCalendar() {
     if (active?.id) grid.querySelector('[data-action="' + CSS.escape(active.action) + '"][data-id="' + CSS.escape(active.id) + '"]')?.focus({ preventScroll: true });
   }
   const totals = new Map();
-  let recorded = 0;
+  let recorded = 0,
+    planned = 0;
   for (const [date, day] of days) {
     if (monthMode && date.slice(0, 7) !== selectedDate.slice(0, 7)) continue;
-    recorded += day.minutes;
+    if (day.planned) planned += day.minutes;
+    else recorded += day.minutes;
   }
   if (!monthMode && !scope) {
     for (const entry of workspace.entries) {
-      if (!days.has(entry.date)) continue;
+      if (!days.has(entry.date) || days.get(entry.date).planned) continue;
       const { client } = D.context(workspace, entry.task);
       totals.set(client, (totals.get(client) || 0) + entry.minutes);
     }
   }
   $("#calendar-totals").innerHTML = '<strong>' + esc(D.hours(recorded)) + '</strong> recorded this ' + calendarMode +
+    (planned ? ' · <strong>' + esc(D.hours(planned)) + '</strong> planned' : "") +
     [...totals].map(([client, minutes]) => '<span class="cal-subtotal"><i style="background:' + tone(client) + '"></i>' + esc(client.name + " " + D.hours(minutes)) + '</span>').join("");
   $("#agenda-date").textContent = dateText(selectedDate, weekdayDate);
-  $("#agenda-hours").textContent = D.hours(days.get(selectedDate).minutes) + " recorded · " + (currentClient()?.name || "All clients");
+  $("#agenda-hours").textContent = D.hours(days.get(selectedDate).minutes) +
+    (days.get(selectedDate).planned ? " planned · " : " recorded · ") + (currentClient()?.name || "All clients");
   const copying = workspace.entries.find((e) => e.id === copyEntryId);
   $("#calendar-copy").hidden = !copying;
   if (copying) $("#calendar-copy").innerHTML = '<span>Choose a date to copy <strong>' +

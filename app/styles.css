@@ -1259,3 +1259,22 @@ dialog, .timer-choice select, .field input, .field textarea, .field select { bac
 .pending-list { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .pending-more summary { margin-top: 6px; color: var(--muted); cursor: pointer; }
 .pending-more .pending-list { margin-top: 4px; }
+
+/* Planned time, field notes, report periods and calendar sources. */
+.cal-chip.planned { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 45%, white); }
+.cal-chip.planned i, .planned-key i { background: transparent; border: 1.5px solid var(--tone, #536976); }
+.field-note { font-size: 12px; font-weight: 400; color: var(--muted); min-height: 1.3em; }
+.panel-tools, .report-steps { display: flex; align-items: center; gap: 4px; }
+.report-steps .icon-button { font-size: 20px; line-height: 1; min-width: 34px; min-height: 36px; }
+.report-steps .subtle { min-height: 36px; }
+.report-filters + .hint { margin-top: -8px; }
+#report-period-note:empty { display: none; }
+.report-ledger tr.planned td { color: var(--muted); font-style: italic; }
+.report-ledger tr.planned td small { font-style: normal; }
+.report-ledger tr.planned td:first-child small { font-weight: 650; }
+.report-planned-note { margin: 0; padding: 0 0 14px; font-size: 12px; color: var(--muted); }
+.timer-live .text-button { margin-left: auto; }
+.timer-live .text-button + .primary { margin-left: 0; }
+@media (max-width: 650px) {
+  .cal-chip.planned { box-shadow: none; }
+}

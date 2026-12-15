@@ -8,6 +8,8 @@ $from = [DateTime]::Today.AddDays(-31).ToString('g')
 $to = [DateTime]::Now.ToString('g')
 $smtpTag = 'http://schemas.microsoft.com/mapi/proptag/0x39FE001E'
 $rows = [Collections.Generic.List[object]]::new()
+# One line per calendar found, so Daybook can list calendars that have no meetings yet or could not be read.
+$calendars = [Collections.Generic.List[object]]::new()
 
 function Get-Address($recipient) {
     $address = [string]$recipient.Address
@@ -65,7 +67,10 @@ foreach ($store in $session.Stores) {
         if ($folder.Name -match 'holidays|birthdays') { continue }
         $label = $name
         if ($folder.EntryID -ne $calendar.EntryID -or $folder.Name -ne 'Calendar') { $label = $name + ' / ' + $folder.Name }
-        try { Read-Folder $folder $label } catch {}
+        $before = $rows.Count
+        $failed = $false
+        try { Read-Folder $folder $label } catch { $failed = $true }
+        $calendars.Add([ordered]@{ label = $label; meetings = $rows.Count - $before; failed = $failed })
     }
 }
-ConvertTo-Json -InputObject $rows.ToArray() -Depth 4 -Compress
+ConvertTo-Json -InputObject ([ordered]@{ events = $rows.ToArray(); calendars = $calendars.ToArray() }) -Depth 6 -Compress

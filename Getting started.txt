@@ -3,7 +3,7 @@ Personal engagement tracker for Windows x64
 
 1. Right-click the downloaded ZIP and choose Extract All. Keep the extracted folder.
 2. Double-click Open Daybook.cmd in that folder. Daybook opens in your browser.
-3. Open Workspace setup in the sidebar, just above Workspace settings. Choose
+3. Open Workspace setup near the bottom of the sidebar. Choose
    Add a client, enter the name of your first client and save it. Click Done.
 4. Select that client in the sidebar. Click Start timer, then End timer when you finish.
    Your first timer creates a General work task. Use Manage to add or rename tasks.
@@ -11,12 +11,14 @@ Personal engagement tracker for Windows x64
 For a desktop icon, keep the extracted folder in a permanent location and run
 Create desktop shortcut.cmd once. Double-click the Daybook clock-and-pencil
 icon whenever you want to return. You can also reopen Open Daybook.cmd. Your entries save on this PC.
-Quick entry accepts durations such as 45m or 2.5h. Company reports lets you select
-a client and date range and download Excel or print. Under Vacation tracker,
+If a timer was left running, choose Adjust to set when the work ended.
+Quick entry accepts durations such as 45m, 2.5h, 1:30 or 1.5. A decimal is hours and a whole
+number is minutes. Time dated after today is saved as planned. Company reports lets you select
+a client and a period (month, two weeks or week) and download Excel or print. Under Vacation tracker,
 choose Edit allowance to enter your own entitlement and carry-forward.
 
-Not yet recorded starts with a sample calendar. To read your own meetings, select
-Workspace settings > Calendar source > Classic Outlook on this PC and save.
+Not yet recorded starts with a sample calendar. To read your own meetings, open
+Calendar sources in the sidebar, choose Classic Outlook on this PC and save.
 This option reads every synchronized calendar in classic Outlook for Windows.
 In Quick entry, tick meetings under Add meetings to notes to list each
 meeting's time and title in the notes. Choose Record next to a waiting meeting to start an entry from it.

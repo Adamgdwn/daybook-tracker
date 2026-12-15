@@ -27,7 +27,7 @@ test("switching clients keeps each company's billable time in its own report", (
   assert.equal(report("").minutes, 60);
 });
 
-test("report totals separate unbilled hours from billed and non-billable time", () => {
+test("report totals separate billable from non-billable time and take no account of an old billing status", () => {
   const s = D.seed();
   s.clients.push({ id: "shop", name: "Example shop" });
   const start = D.stamp("2026-04-01", "09:00");
@@ -39,8 +39,52 @@ test("report totals separate unbilled hours from billed and non-billable time", 
   const report = D.companyReport(s, "shop", row.date, row.date);
   assert.equal(report.minutes, 55);
   assert.equal(report.billable, 40);
-  assert.equal(report.unbilled, 30);
-  assert.equal(report.groups[0].unbilled, 30);
+  assert.equal(report.groups[0].billable, 40);
+  assert.equal("unbilled" in report, false);
+});
+
+test("time dated after today is planned and joins the totals once its day arrives", () => {
+  const s = D.seed();
+  s.clients.push({ id: "shop", name: "Example shop" });
+  D.startClient(s, "shop", "", D.stamp("2026-04-01", "09:00"));
+  D.stop(s, D.stamp("2026-04-01", "10:00"));
+  s.entries.push({ ...s.entries[0], id: "ahead", date: "2026-04-03", minutes: 45 });
+  const during = D.companyReport(s, "shop", "2026-04-01", "2026-04-30", "2026-04-02");
+  assert.deepEqual([during.minutes, during.billable, during.planned], [60, 60, 45]);
+  assert.deepEqual(during.rows.map((r) => r.planned), [false, true]);
+  const after = D.companyReport(s, "shop", "2026-04-01", "2026-04-30", "2026-04-03");
+  assert.deepEqual([after.minutes, after.billable, after.planned], [105, 105, 0]);
+});
+
+test("durations are read the way they are typed", () => {
+  for (const [input, minutes] of [["45m", 45], ["2.5h", 150], ["1h 30m", 90], ["1 hr 30 min", 90], ["1:30", 90],
+    ["1.5", 90], ["1,5", 90], ["90", 90], ["90 min", 90], ["7H 30M", 450], ["0", 0], ["1:75", 0], ["soon", 0]])
+    assert.equal(D.duration(input), minutes, input);
+  assert.equal(D.durationText(450), "7h 30m");
+  assert.equal(D.duration(D.durationText(37.5)), 37.5);
+});
+
+test("timers record whole minutes, at least one, and a switched timer starts where the last one ended", () => {
+  const s = D.seed();
+  s.clients.push({ id: "studio", name: "Demo Studio" }, { id: "shop", name: "Demo Shop" });
+  const at = (time, seconds) => D.stamp("2026-04-01", time) + seconds * 1000;
+  D.startClient(s, "studio", "", at("09:00", 40));
+  D.startClient(s, "shop", "", at("09:37", 29));
+  D.startClient(s, "studio", "", at("09:37", 50));
+  D.stop(s, at("10:02", 5));
+  assert.deepEqual(s.entries.map((e) => [D.clock(e.start), D.clock(e.end), e.minutes]),
+    [["09:00", "09:37", 37], ["09:37", "09:38", 1], ["09:38", "10:02", 24]]);
+});
+
+test("report periods step by month or by a run of days from a chosen start", () => {
+  assert.deepEqual(D.reportPeriod({ unit: "month" }, "2026-12-15"), { from: "2026-12-01", through: "2026-12-31" });
+  assert.deepEqual(D.reportPeriod(undefined, "2024-03-31", -1), { from: "2024-02-01", through: "2024-02-29" });
+  const fortnight = { unit: "days", length: 14, anchor: "2026-11-19" };
+  assert.deepEqual(D.reportPeriod(fortnight, "2026-12-02"), { from: "2026-11-19", through: "2026-12-02" });
+  assert.deepEqual(D.reportPeriod(fortnight, "2026-12-02", 1), { from: "2026-12-03", through: "2026-12-16" });
+  assert.deepEqual(D.reportPeriod(fortnight, "2026-03-01"), { from: "2026-02-26", through: "2026-03-11" });
+  assert.deepEqual(D.reportCycle("2026-11-01", "2026-11-30"), { unit: "month" });
+  assert.deepEqual(D.reportCycle("2026-11-19", "2026-12-02"), fortnight);
 });
 
 // Synchronized Outlook calendars feed entries: each meeting goes to the right client, engagement and task.

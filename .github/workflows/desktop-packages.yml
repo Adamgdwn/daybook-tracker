@@ -42,6 +42,7 @@ jobs:
         with:
           name: Daybook-${{ matrix.runner }}
           path: dist/Daybook-*
+          retention-days: 7
           if-no-files-found: error
   windows:
     runs-on: windows-latest
@@ -59,7 +60,7 @@ jobs:
           & $launcher --check
           if ($LASTEXITCODE -ne 0) { throw 'Windows launcher failed' }
           $identity = Invoke-RestMethod 'http://127.0.0.1:8777/api/identity'
-          if ($identity.app -ne 'daybook-personal' -or $identity.release -ne '0.5.0') { throw 'Unexpected version' }
+          if ($identity.app -ne 'daybook-personal' -or $identity.release -ne '0.6.0') { throw 'Unexpected version' }
           $record = Invoke-RestMethod 'http://127.0.0.1:8777/api/workspace'
           if ($record.workspace.clients.Count -or $record.workspace.entries.Count) { throw 'Unexpected first-run data' }
           & (Join-Path $install 'Create desktop shortcut.cmd')
@@ -71,4 +72,5 @@ jobs:
         with:
           name: Daybook-Windows
           path: dist/Daybook-Windows-x64.zip
+          retention-days: 7
           if-no-files-found: error

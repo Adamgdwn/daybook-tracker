@@ -2,17 +2,17 @@
 
 Track time across clients and send each company a report of its hours and work notes. Daybook is free, works offline, and keeps your records on your computer.
 
-**[Try Daybook as a single HTML file](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.5.0/Daybook.html)** · Save the file, then double-click it. Use a regular browser window and return in the same browser profile. You can take your work into the desktop app later.
+**[Try Daybook as a single HTML file](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.6.0/Daybook.html)** · Save the file, then double-click it. Use a regular browser window and return in the same browser profile. You can take your work into the desktop app later.
 
-Want to look around first? [Open the sample workspace](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.5.0/Daybook-Demo.html) by saving the file and double-clicking it. It contains fictional clients and keeps its work separate from your own.
+Want to look around first? [Open the sample workspace](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.6.0/Daybook-Demo.html) by saving the file and double-clicking it. It contains fictional clients and keeps its work separate from your own.
 
-For everyday tracking, the [Daybook 0.5.0 desktop downloads](https://github.com/Adamgdwn/daybook-tracker/releases/tag/v0.5.0) save directly to a workspace file.
+For everyday tracking, the [Daybook 0.6.0 desktop downloads](https://github.com/Adamgdwn/daybook-tracker/releases/tag/v0.6.0) save directly to a workspace file.
 
 | Your computer | Download | First launch |
 | --- | --- | --- |
-| Mac with macOS 13.5 or later | [Apple silicon](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.5.0/Daybook-macOS-arm64.zip) · [Intel](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.5.0/Daybook-macOS-x64.zip) | Open the ZIP and drag **Daybook** to **Applications**. The Mac app is unnotarized. [Mac opening instructions](docs/getting-started.md#mac) |
-| Ubuntu, Debian or Linux Mint | [Intel/AMD 64-bit](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.5.0/Daybook-Linux-amd64.deb) · [ARM64](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.5.0/Daybook-Linux-arm64.deb) | Open the package with your software installer, then launch **Daybook** from Applications. |
-| Windows, Intel/AMD 64-bit | [Windows ZIP](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.5.0/Daybook-Windows-x64.zip) | Right-click the ZIP, choose **Extract All**, then double-click **Open Daybook.cmd**. Run **Create desktop shortcut.cmd** once to add the clock-and-pencil icon. |
+| Mac with macOS 13.5 or later | [Apple silicon](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.6.0/Daybook-macOS-arm64.zip) · [Intel](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.6.0/Daybook-macOS-x64.zip) | Open the ZIP and drag **Daybook** to **Applications**. The Mac app is unnotarized. [Mac opening instructions](docs/getting-started.md#mac) |
+| Ubuntu, Debian or Linux Mint | [Intel/AMD 64-bit](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.6.0/Daybook-Linux-amd64.deb) · [ARM64](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.6.0/Daybook-Linux-arm64.deb) | Open the package with your software installer, then launch **Daybook** from Applications. |
+| Windows, Intel/AMD 64-bit | [Windows ZIP](https://github.com/Adamgdwn/daybook-tracker/releases/download/v0.6.0/Daybook-Windows-x64.zip) | Right-click the ZIP, choose **Extract All**, then double-click **Open Daybook.cmd**. Run **Create desktop shortcut.cmd** once to add the clock-and-pencil icon. |
 
 [See the calendar](#review-your-week) · [See a two-week report](#report-client-hours) · [Getting started guide](docs/getting-started.md)
 
@@ -46,7 +46,7 @@ Here, Tidemark Studio has **7h 15m recorded**, of which **6h 30m is billable**. 
 
 ## Data, meetings, and backups
 
-Every edition includes the time-entry calendar, meeting review, vacation tracker, and Excel and printable company reports. **Not yet recorded** starts with sample meetings. Live calendar capture is available in the Windows desktop edition with classic Outlook. It reads every synchronized calendar in the profile and sends each meeting to a client by its recurring series, its attendees' organization or its calendar.
+Every edition includes the time-entry calendar with holidays for your Canadian province or US state, meeting review, vacation tracker, and Excel and printable company reports. **Not yet recorded** starts with sample meetings. Live calendar capture is available in the Windows desktop edition with classic Outlook. It reads every synchronized calendar in the profile and sends each meeting to a client by its recurring series, its attendees' organization or its calendar.
 
 Use **Workspace setup → Download backup** to keep a copy of all your work. In another edition, choose **Restore backup** and select that file. HTML saves in the current browser profile, so make a backup before clearing browser data or moving the file. [Backup and storage guide](docs/getting-started.md#back-up-or-move-to-another-pc)
 

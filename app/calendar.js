@@ -38,16 +38,22 @@ function calendarChip(item) {
     esc(item.detail + " " + item.label) + '</span></button>';
 }
 
+// The region's own holidays read "Alberta stat holiday". The lighter ones are optional, or federal only.
+const holidayKind = (region, note) => (note ? region.country.noteLabel : region.name + " " + region.country.label.toLowerCase());
+const holidayText = (region, holiday) => holiday.name + " (" + holidayKind(region, holiday.note) + ")";
+
 function calendarCell(date, day, today) {
   const selected = date === selectedDate;
   const outside = calendarMode === "month" && date.slice(0, 7) !== selectedDate.slice(0, 7);
-  const label = dateText(date, weekdayDate) + ", " + D.hours(day.minutes) + (day.planned ? " planned, " : " recorded, ") + day.items.length + " items";
+  const region = D.holidayRegion(workspace), holiday = D.holidayOn(region, date);
+  const label = dateText(date, weekdayDate) + ", " + (holiday ? holidayText(region, holiday) + ", " : "") + D.hours(day.minutes) + (day.planned ? " planned, " : " recorded, ") + day.items.length + " items";
   const limit = calendarMode === "week" ? 6 : 2;
   return '<div class="cal-cell' + (outside ? " outside" : "") + (selected ? " selected" : "") +
-    (date === today ? " today" : "") + '" data-cell-date="' + date + '"><button class="cal-day" data-action="cal-day" data-id="' +
+    (date === today ? " today" : "") + (holiday ? " holiday" + (holiday.note ? " optional" : "") : "") + '" data-cell-date="' + date + '"><button class="cal-day" data-action="cal-day" data-id="' +
     date + '" aria-pressed="' + selected + '" aria-label="' + esc(label) + '"' +
     (date === today ? ' aria-current="date"' : "") + '><b>' + Number(date.slice(-2)) + '</b><small>' +
-    (day.minutes ? esc(D.hours(day.minutes)) : "") + '</small></button><div class="cal-chips">' +
+    (day.minutes ? esc(D.hours(day.minutes)) : "") + '</small></button>' +
+    (holiday ? '<div class="cal-holiday" aria-hidden="true">' + esc(holiday.name) + (holiday.note ? ' <small>' + esc(holiday.note) + '</small>' : "") + '</div>' : "") + '<div class="cal-chips">' +
     day.items.slice(0, limit).map(calendarChip).join("") + '</div>' +
     (day.items.length > limit ? button("cal-more", "+" + (day.items.length - limit) + " more", "cal-more", date) : "") + '</div>';
 }
@@ -88,7 +94,11 @@ function renderCalendar() {
     (planned ? ' · <strong>' + esc(D.hours(planned)) + '</strong> planned' : "") +
     [...totals].map(([client, minutes]) => '<span class="cal-subtotal"><i style="background:' + tone(client) + '"></i>' + esc(client.name + " " + D.hours(minutes)) + '</span>').join("");
   $("#agenda-date").textContent = dateText(selectedDate, weekdayDate);
-  $("#agenda-hours").textContent = D.hours(days.get(selectedDate).minutes) +
+  const region = D.holidayRegion(workspace), holiday = D.holidayOn(region, selectedDate);
+  $("#holiday-key").innerHTML = region ? ["", region.country.note].map((note) => '<span class="holiday-key' + (note ? " optional" : "") +
+    '"><i></i>' + esc(holidayKind(region, note)) + '</span>').join("") : "";
+  $("#holiday-region").textContent = region ? "Change region" : "Show holidays";
+  $("#agenda-hours").textContent = (holiday ? holidayText(region, holiday) + " · " : "") + D.hours(days.get(selectedDate).minutes) +
     (days.get(selectedDate).planned ? " planned · " : " recorded · ") + (currentClient()?.name || "All clients");
   const copying = workspace.entries.find((e) => e.id === copyEntryId);
   $("#calendar-copy").hidden = !copying;

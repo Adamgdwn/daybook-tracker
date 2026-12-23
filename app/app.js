@@ -516,10 +516,25 @@ function settings() {
               .join(""),
         ),
       ) +
+      two(field("Holidays: country", select("holidayCountry", "")), field("State or province", select("holidayRegion", ""))) +
+      hint("Holidays appear on the calendar and in the vacation tracker. Canada shows each province’s statutory holidays. The United States shows the days state offices close; private employers there set their own.") +
       hint("Calendars, and the client each one goes to, are under Calendar sources."),
     "Save settings",
     button("sources", "Calendar sources", "text-button"),
   );
+  const chosen = D.holidayRegion(workspace);
+  const countries = form.elements.holidayCountry, regions = form.elements.holidayRegion;
+  countries.innerHTML = opt("", "Don’t show holidays") +
+    D.holidayCountries.map((c) => opt(c.code, c.name, chosen?.country.code)).join("");
+  function listRegions() {
+    const country = D.holidayCountries.find((c) => c.code === countries.value);
+    regions.innerHTML = opt("", country ? "Choose a " + country.division : "No country chosen") +
+      (country?.regions || []).map((r) => opt(r.code, r.name, chosen?.code)).join("");
+    regions.disabled = !country;
+    regions.required = Boolean(country);
+  }
+  countries.addEventListener("change", listRegions);
+  listRegions();
 }
 // Calendar sources: where meetings come from, every calendar found there, and the task each one goes to.
 const outlookOn = () => outlookAvailable && workspace.settings.outlook;
@@ -1227,7 +1242,8 @@ form.addEventListener("submit", (event) => {
       (s) => {
         const target = D.duration(data.target);
         if (!target || target > 1440) throw Error("Use a target of up to 24 hours.");
-        s.settings = { ...s.settings, target, home: data.home };
+        if (data.holidayCountry && !data.holidayRegion) throw Error("Choose a state or province for holidays.");
+        s.settings = { ...s.settings, target, home: data.home, holidayRegion: data.holidayRegion || "" };
       },
       "Settings saved.",
       closeDialog,

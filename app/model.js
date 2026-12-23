@@ -66,6 +66,375 @@
   function durationText(mins) {
     return Number.isInteger(mins) ? hours(mins) : Math.round(mins * 100) / 100 + "m";
   }
+  // Holidays by region. Each line of the lists below is one holiday: its rule, its name and, in brackets, the years it
+  // applies to, such as [2021-] or [-2019]. A rule is one of:
+  //   07-01        a fixed date                07-01>mon    the same, moved to Monday when it falls on a Sunday
+  //   3mon02       third Monday of February    mon<05-25    the Monday before May 25
+  //   tue>=11-02   first Tuesday on or after November 2     easter-2    days from Easter Sunday
+  // An ending of /2 or /4 keeps every second or fourth year: tue>=11-02/2 is an even-year election. 01-20/4+1 is the
+  // year after. sun<03-01-2 is two days before the last Sunday of February.
+  const isoDate = (year, month, d) => year + "-" + pad(month) + "-" + pad(d);
+  const weekdayOf = (date) => new Date(date + "T12:00:00").getDay();
+  const weekdays = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+  // The first given weekday on or after a date.
+  const weekdayFrom = (date, name) => shiftDate(date, (weekdays.indexOf(name) - weekdayOf(date) + 7) % 7);
+  // Easter Sunday in the Gregorian calendar (the Meeus/Jones/Butcher method).
+  function easterSunday(year) {
+    const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+    const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+    const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+    const n = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
+    return isoDate(year, Math.floor(n / 31), (n % 31) + 1);
+  }
+  const holidayRules = [
+    [/^(\d\d)-(\d\d)(>mon)?$/, (year, [, m, d, moves]) => {
+      const date = isoDate(year, m, d);
+      return moves && weekdayOf(date) === 0 ? shiftDate(date, 1) : date;
+    }],
+    [/^(\d)([a-z]{3})(\d\d)$/, (year, [, nth, name, m]) => shiftDate(weekdayFrom(isoDate(year, m, 1), name), 7 * (nth - 1))],
+    [/^([a-z]{3})>=(\d\d)-(\d\d)$/, (year, [, name, m, d]) => weekdayFrom(isoDate(year, m, d), name)],
+    [/^([a-z]{3})<(\d\d)-(\d\d)(-\d)?$/, (year, [, name, m, d, days]) =>
+      shiftDate(weekdayFrom(isoDate(year, m, d), name), Number(days || 0) - 7)],
+    [/^easter([+-]\d+)$/, (year, [, days]) => shiftDate(easterSunday(year), Number(days))],
+  ];
+  // The rule's date that year, or "" in a year it skips.
+  function holidayDate(rule, year) {
+    const [base, every] = rule.split("/");
+    const [step, offset = 0] = (every || "1").split("+").map(Number);
+    if (year % step !== offset) return "";
+    for (const [pattern, find] of holidayRules) {
+      const match = pattern.exec(base);
+      if (match) return find(year, match);
+    }
+    throw Error("Unknown holiday rule: " + rule);
+  }
+  function parseHolidays(text) {
+    return text.split("\n").filter((line) => line.trim()).map((line) => {
+      const [, rule, name, from, to] = /^\s*(\S+) (.+?)(?: \[(\d*)-(\d*)\])?$/.exec(line);
+      return { rule, name, from: Number(from || 0), to: Number(to || 9999) };
+    });
+  }
+  // Holidays checked in December 2026 against each government's own list. Days a governor grants year by
+  // year can't be predicted, so future ones are left out. Dates are the legal ones: a weekend holiday stays on its day unless the law itself moves it.
+  // Where a government sets a standing holiday's date each year, only published years are listed.
+  // Canada: statutory holidays under employment standards law, then ("others") days commonly given but not required.
+  // United States: paid state office holidays. A state's list starts from the federal one, leaves out the rules in "not",
+  // and a line with the same rule as a federal holiday replaces it.
+  const canadaAlways = "01-01 New Year’s Day\neaster-2 Good Friday\n1mon09 Labour Day\n12-25 Christmas Day";
+  const usFederal = `01-01 New Year’s Day
+    3mon01 Martin Luther King Jr. Day [1986-]
+    3mon02 Presidents’ Day
+    mon<06-01 Memorial Day
+    06-19 Juneteenth [2021-]
+    07-04 Independence Day
+    1mon09 Labor Day
+    2mon10 Columbus Day
+    11-11 Veterans Day
+    4thu11 Thanksgiving Day
+    12-25 Christmas Day`;
+  const canada = [
+    ["AB", "Alberta", `3mon02 Family Day [1990-]
+      mon<05-25 Victoria Day
+      07-01>mon Canada Day
+      2mon10 Thanksgiving Day
+      11-11 Remembrance Day`, `easter+1 Easter Monday
+      1mon08 Heritage Day
+      12-26 Boxing Day`],
+    ["BC", "British Columbia", `2mon02 Family Day [2013-2018]
+      3mon02 Family Day [2019-]
+      mon<05-25 Victoria Day
+      07-01>mon Canada Day
+      1mon08 B.C. Day
+      09-30 National Day for Truth and Reconciliation [2023-]
+      2mon10 Thanksgiving Day
+      11-11 Remembrance Day`, `easter+1 Easter Monday
+      12-26 Boxing Day`],
+    ["MB", "Manitoba", `3mon02 Louis Riel Day [2008-]
+      mon<05-25 Victoria Day
+      07-01 Canada Day
+      09-30 Orange Shirt Day [2024-]
+      2mon10 Thanksgiving Day`, `1mon08 Terry Fox Day
+      11-11 Remembrance Day (special rules)
+      12-26 Boxing Day`],
+    ["NB", "New Brunswick", `3mon02 Family Day [2018-]
+      07-01>mon Canada Day
+      1mon08 New Brunswick Day
+      11-11 Remembrance Day`, `mon<05-25 Victoria Day
+      2mon10 Thanksgiving Day
+      12-26 Boxing Day`],
+    ["NL", "Newfoundland and Labrador", `07-01 Memorial Day / Canada Day
+      11-11 Remembrance Day`, `2mon10 Thanksgiving Day
+      12-26 Boxing Day`],
+    ["NT", "Northwest Territories", `mon<05-25 Victoria Day
+      06-21 National Indigenous Peoples Day [2002-]
+      07-01 Canada Day
+      1mon08 Civic Holiday
+      09-30 National Day for Truth and Reconciliation [2022-]
+      2mon10 Thanksgiving Day
+      11-11 Remembrance Day`, `easter+1 Easter Monday
+      12-26 Boxing Day`],
+    ["NS", "Nova Scotia", `3mon02 Nova Scotia Heritage Day [2015-]
+      07-01 Canada Day`, `easter+1 Easter Monday
+      mon<05-25 Victoria Day
+      1mon08 Natal Day
+      11-11 Remembrance Day (special rules)`],
+    ["NU", "Nunavut", `mon<05-25 Victoria Day
+      07-01 Canada Day
+      07-09 Nunavut Day [2020-]
+      1mon08 Civic Holiday
+      09-30 National Day for Truth and Reconciliation [2022-]
+      2mon10 Thanksgiving Day
+      11-11 Remembrance Day`, ""],
+    ["ON", "Ontario", `3mon02 Family Day [2008-]
+      mon<05-25 Victoria Day
+      07-01>mon Canada Day
+      2mon10 Thanksgiving Day
+      12-26 Boxing Day`, `easter+1 Easter Monday
+      1mon08 Civic Holiday
+      11-11 Remembrance Day`],
+    ["PE", "Prince Edward Island", `2mon02 Islander Day [2009-2009]
+      3mon02 Islander Day [2010-]
+      07-01 Canada Day
+      09-30 National Day for Truth and Reconciliation [2022-]
+      11-11 Remembrance Day`, ""],
+    ["QC", "Quebec", `mon<05-25 National Patriots’ Day
+      06-24>mon Québec National Holiday
+      07-01>mon Canada Day
+      2mon10 Thanksgiving Day`, "easter+1 Easter Monday"],
+    ["SK", "Saskatchewan", `01-01>mon New Year’s Day
+      3mon02 Family Day [2007-]
+      mon<05-25 Victoria Day
+      07-01>mon Canada Day
+      1mon08 Saskatchewan Day
+      2mon10 Thanksgiving Day
+      11-11>mon Remembrance Day
+      12-25>mon Christmas Day`, `easter+1 Easter Monday
+      12-26 Boxing Day`],
+    ["YT", "Yukon", `mon<05-25 Victoria Day
+      06-21 National Indigenous Peoples Day [2017-]
+      07-01 Canada Day
+      3mon08 Discovery Day
+      09-30 National Day for Truth and Reconciliation [2023-]
+      2mon10 Thanksgiving Day
+      11-11 Remembrance Day`, `sun<03-01-2 Heritage Day
+      easter+1 Easter Monday
+      12-26 Boxing Day`],
+  ];
+  const unitedStates = [
+    ["AL", "Alabama", "", `3mon01 Martin Luther King Jr. and Robert E. Lee’s Birthday
+      3mon02 George Washington and Thomas Jefferson’s Birthday
+      4mon04 Confederate Memorial Day
+      1mon06 Jefferson Davis’ Birthday
+      2mon10 Columbus Day / Fraternal Day / American Indian Heritage Day
+      fri>=11-23 Day after Thanksgiving`],
+    ["AK", "Alaska", "2mon10", `mon<04-01 Seward’s Day
+      06-19 Juneteenth [2025-]
+      10-18 Alaska Day`],
+    ["AZ", "Arizona", "06-19", `3mon01 Martin Luther King Jr. / Civil Rights Day
+      3mon02 Lincoln/Washington Presidents’ Day`],
+    ["AR", "Arkansas", "06-19 2mon10", `3mon02 George Washington’s Birthday and Daisy Gatson Bates Day
+      12-24 Christmas Eve`],
+    ["CA", "California", "06-19 2mon10", `03-31 Cesar Chavez Day [-2025]
+      03-31 Farmworkers Day [2026-]
+      fri>=11-23 Day after Thanksgiving`],
+    ["CO", "Colorado", "", `06-19 Juneteenth [2022-]
+      2mon10 Columbus Day [-2019]
+      1mon10 Frances Xavier Cabrini Day [2020-]`],
+    ["CT", "Connecticut", "", `02-12 Lincoln’s Birthday
+      3mon02 Washington’s Birthday
+      easter-2 Good Friday
+      06-19 Juneteenth [2023-]`],
+    ["DE", "Delaware", "3mon02 2mon10", `easter-2 Good Friday
+      06-19 Juneteenth [2022-]
+      tue>=11-02/2 Election Day
+      fri>=11-23 Day after Thanksgiving`],
+    ["DC", "District of Columbia", "", `01-20>mon/4+1 Inauguration Day
+      3mon02 Washington’s Birthday
+      04-16 Emancipation Day
+      2mon10 Columbus Day [-2018]
+      2mon10 Indigenous Peoples’ Day [2019-]`],
+    ["FL", "Florida", "3mon02 06-19 2mon10", "fri>=11-23 Day after Thanksgiving"],
+    ["GA", "Georgia", "3mon02", `easter-2 State Holiday [2025-2027]
+      06-19 Juneteenth [2022-]
+      fri>=11-23 State Holiday
+      12-26 Washington’s Birthday [2025-2025]
+      12-24 Washington’s Birthday [2026-2026]
+      12-23 Washington’s Birthday [2027-2027]`],
+    ["HI", "Hawaii", "06-19 2mon10", `03-26 Prince Jonah Kūhiō Kalanianaʻole Day
+      easter-2 Good Friday
+      06-11 King Kamehameha I Day
+      3fri08 Statehood Day
+      tue>=11-02/2 Election Day`],
+    ["ID", "Idaho", "", "3mon01 Martin Luther King Jr. / Idaho Human Rights Day"],
+    ["IL", "Illinois", "", `02-12 Lincoln’s Birthday
+      06-19 Juneteenth [2022-]
+      tue>=11-02/2 Election Day [2022-]
+      fri>=11-23 Day after Thanksgiving`],
+    ["IN", "Indiana", "3mon02 06-19", `easter-2 Good Friday
+      tue>=05-02 Primary Election Day
+      tue>=11-02 Election Day
+      fri>=11-23 Lincoln’s Birthday
+      12-24 Washington’s Birthday [2026-2026]
+      12-23 Washington’s Birthday [2027-2027]`],
+    ["IA", "Iowa", "3mon02 06-19 2mon10", "fri>=11-23 Day after Thanksgiving"],
+    ["KS", "Kansas", "3mon02 2mon10", `06-19 Juneteenth [2024-]
+      fri>=11-23 Day after Thanksgiving`],
+    ["KY", "Kentucky", "3mon02 2mon10", `06-19 Juneteenth [2024-]
+      tue>=11-02/4 Presidential Election Day
+      fri>=11-23 Day after Thanksgiving
+      12-24 Christmas extra day [2026-2026]
+      12-31 New Year’s extra day [2026-2026]
+      12-23 Christmas extra day [2027-2027]
+      12-30 New Year’s extra day [2027-2027]`],
+    ["LA", "Louisiana", "3mon02 2mon10", `easter-47 Mardi Gras
+      easter-2 Good Friday
+      06-19 Juneteenth [2022-]
+      tue>=11-02/2 Election Day`],
+    ["ME", "Maine", "", `3mon04 Patriots’ Day
+      06-19 Juneteenth [2022-]
+      2mon10 Columbus Day [-2018]
+      2mon10 Indigenous Peoples’ Day [2019-]
+      fri>=11-23 Day after Thanksgiving`],
+    ["MD", "Maryland", "", `06-19 Juneteenth [2022-]
+      tue>=11-02/2 Election Day
+      fri>=11-23 American Indian Heritage Day`],
+    ["MA", "Massachusetts", "", "3mon04 Patriots’ Day"],
+    ["MI", "Michigan", "2mon10", `06-19 Juneteenth [2022-]
+      tue>=11-02/2 Election Day
+      fri>=11-23 Day after Thanksgiving
+      12-24 Christmas Eve
+      12-31 New Year’s Eve`],
+    ["MN", "Minnesota", "2mon10", `06-19 Juneteenth [2023-]
+      fri>=11-23 Day after Thanksgiving`],
+    ["MS", "Mississippi", "06-19 2mon10", `3mon01 Martin Luther King Jr. and Robert E. Lee’s Birthdays
+      mon<05-01 Confederate Memorial Day
+      mon<06-01 Memorial Day / Jefferson Davis’ Birthday`],
+    ["MO", "Missouri", "", `02-12 Lincoln’s Birthday
+      3mon02 Washington’s Birthday
+      05-08 Truman Day`],
+    ["MT", "Montana", "06-19", `2mon10 Columbus Day [-2024]
+      2mon10 Indigenous Peoples’ Day / Columbus Day [2025-]
+      tue>=11-02/2 Election Day [-2022]`],
+    ["NE", "Nebraska", "", `fri<05-01 Arbor Day
+      06-19 Juneteenth [2022-]
+      fri>=11-23 Day after Thanksgiving`],
+    ["NV", "Nevada", "2mon10", `06-19 Juneteenth [2023-]
+      fri<11-01 Nevada Day
+      fri>=11-23 Family Day`],
+    ["NH", "New Hampshire", "06-19 2mon10", `3mon01 Martin Luther King Jr. / Civil Rights Day
+      fri>=11-23 Day after Thanksgiving`],
+    ["NJ", "New Jersey", "06-19", `easter-2 Good Friday
+      3fri06 Juneteenth [2021-]
+      tue>=11-02 Election Day`],
+    ["NM", "New Mexico", "3mon02", `06-19 Juneteenth [2022-]
+      2mon10 Indigenous Peoples’ Day
+      fri>=11-23 Presidents’ Day (observed)`],
+    ["NY", "New York", "", `3mon02 Washington’s Birthday
+      06-19 Juneteenth [2020-]`],
+    ["NC", "North Carolina", "3mon02 06-19 2mon10", `easter-2 Good Friday
+      fri>=11-23 Day after Thanksgiving
+      12-24 Christmas holiday [2026-2027]
+      12-28 Christmas holiday [2026-2026]
+      12-23 Christmas holiday [2027-2027]
+      12-27 Christmas holiday [2027-2027]`],
+    ["ND", "North Dakota", "06-19 2mon10", "easter-2 Good Friday"],
+    ["OH", "Ohio", "", ""],
+    ["OK", "Oklahoma", "06-19 2mon10", `fri>=11-23 Day after Thanksgiving
+      12-24 Christmas holiday [2026-2027]
+      12-23 Christmas holiday [2027-2027]`],
+    ["OR", "Oregon", "2mon10", `06-19 Juneteenth [2022-]
+      fri>=11-23 Day after Thanksgiving`],
+    ["PA", "Pennsylvania", "", `06-19 Juneteenth [2019-]
+      2mon10 Columbus Day / Indigenous Peoples’ Day [-2025]
+      2mon10 Indigenous Peoples’ Day [2026-]
+      fri>=11-23 Day after Thanksgiving`],
+    ["RI", "Rhode Island", "3mon02", `06-19 Juneteenth [2024-]
+      2mon08 Victory Day
+      tue>=11-02/2 Election Day`],
+    ["SC", "South Carolina", "06-19 2mon10", `05-10 Confederate Memorial Day
+      fri>=11-23 Day after Thanksgiving
+      12-24 Christmas Eve
+      12-26 Day after Christmas`],
+    ["SD", "South Dakota", "", `06-19 Juneteenth [2022-]
+      2mon10 Native Americans’ Day`],
+    ["TN", "Tennessee", "2mon10", `easter-2 Good Friday
+      06-19 Juneteenth [2023-]
+      fri>=11-23 Day after Thanksgiving`],
+    ["TX", "Texas", "06-19 2mon10", `fri>=11-23 Day after Thanksgiving
+      12-24 Christmas Eve
+      12-26 Day after Christmas`],
+    ["UT", "Utah", "", `3mon02 Washington and Lincoln Day [-2026]
+      3mon02 Presidents’ Day [2027-]
+      3mon06 Juneteenth [2022-2026]
+      06-19 Juneteenth [2027-]
+      07-24 Pioneer Day`],
+    ["VT", "Vermont", "", `1tue03 Town Meeting Day
+      06-19 Juneteenth [2027-]
+      08-16 Bennington Battle Day [-2025]
+      2mon10 Indigenous Peoples’ Day [2026-]
+      fri>=11-23 Day after Thanksgiving`],
+    ["VA", "Virginia", "", `3mon02 George Washington Day
+      06-19 Juneteenth [2020-]
+      2mon10 Columbus Day / Yorktown Victory Day
+      tue>=11-02 Election Day [2020-]
+      fri>=11-23 Day after Thanksgiving`],
+    ["WA", "Washington", "2mon10", `06-19 Juneteenth [2022-]
+      fri>=11-23 Native American Heritage Day`],
+    ["WV", "West Virginia", "", `2tue05/2 Primary Election Day
+      06-19 Juneteenth [2021-2024]
+      06-20 West Virginia Day
+      tue>=11-02/2 Election Day
+      fri>=11-23 Lincoln’s Day`],
+    ["WI", "Wisconsin", "3mon02 06-19 2mon10 11-11", `12-24 Christmas Eve
+      12-31 New Year’s Eve`],
+    ["WY", "Wyoming", "06-19 2mon10", ""],
+  ];
+  // A region's own line replaces a shared one with the same rule, or the same rule moved off a Sunday.
+  const without = (list, rules) => list.filter((h) => !rules.includes(h.rule));
+  const plainRules = (list) => list.map((h) => h.rule.replace(">mon", ""));
+  const always = parseHolidays(canadaAlways), federal = parseHolidays(usFederal);
+  const byName = (list) => list.sort((a, b) => a.name.localeCompare(b.name));
+  const holidayCountries = [
+    { code: "CA", name: "Canada", division: "province or territory", label: "Stat holiday", note: "optional", noteLabel: "Optional holiday",
+      regions: byName(canada.map(([code, name, text, others]) => {
+        const own = parseHolidays(text);
+        return { code: "CA-" + code, name, holidays: [...without(always, plainRules(own)), ...own], others: parseHolidays(others) };
+      })) },
+    { code: "US", name: "United States", division: "state", label: "State holiday", note: "federal", noteLabel: "Federal holiday, state offices open",
+      regions: byName(unitedStates.map(([code, name, not, text]) => {
+        const own = parseHolidays(text);
+        return { code: "US-" + code, name, holidays: [...without(federal, [...not.split(" "), ...plainRules(own)]), ...own], others: federal };
+      })) },
+  ];
+  // "" means no holidays. A workspace imported from the original tracker, an Alberta workbook, shows Alberta until a
+  // region is chosen.
+  function holidayRegion(s) {
+    const code = s.settings.holidayRegion ?? (s.originalTracker ? "CA-AB" : "");
+    const country = holidayCountries.find((c) => c.code === code.slice(0, 2));
+    const region = country?.regions.find((r) => r.code === code);
+    return region ? { ...region, country } : null;
+  }
+  const holidayYears = new Map();
+  // The region's holidays that year, by date. One with a note (optional or federal) is not its legal holiday.
+  function regionHolidays(region, year) {
+    const key = region?.code + "/" + year;
+    if (!region) return new Map();
+    if (!holidayYears.has(key)) {
+      const found = new Map();
+      for (const [note, list] of [["", region.holidays], [region.country.note, region.others]]) {
+        for (const h of list) {
+          const date = year >= h.from && year <= h.to ? holidayDate(h.rule, year) : "";
+          if (!date) continue;
+          const same = found.get(date);
+          if (!same) found.set(date, { name: h.name, note });
+          else if (same.note === note) same.name += " / " + h.name;
+        }
+      }
+      holidayYears.set(key, new Map([...found].sort(([a], [b]) => a.localeCompare(b))));
+    }
+    return holidayYears.get(key);
+  }
+  const holidayOn = (region, date) => regionHolidays(region, Number(date.slice(0, 4))).get(date);
   const daysBetween = (a, b) => Math.round((stamp(b, "12:00") - stamp(a, "12:00")) / 86400000);
   // Reporting periods. A cycle is { unit: "month" } or { unit: "days", length, anchor }: periods of that many
   // days, one of which starts on the anchor date. Returns the period holding the date, moved by step periods.
@@ -99,7 +468,7 @@
     return {
       version: 1, clients: [], engagements: [], tasks: [], entries: [],
       timer: null, ignored: [], rules: {},
-      settings: { target: 450, home: "", outlook: false },
+      settings: { target: 450, home: "", outlook: false, holidayRegion: "" },
       sampleDay: day(now),
     };
   }
@@ -205,9 +574,12 @@
         start: e.date, end: e.date, days: Number((hours / 8).toFixed(2)), hours,
         status, note: e.note, source: "Time entry" });
     }
-    for (const h of archive.statHolidays || []) {
-      if (h.year === year) add({ kind: "holiday", id: h.id, type: "Stat", name: h.name,
-        start: h.date, end: h.date, days: 0, hours: 0, status: h.worked ? "Worked" : "Stat holiday", source: "Holiday" });
+    // Holidays come from the chosen region's rules, as on the calendar. The rows imported from the old workbook had wrong
+    // dates; they stay in originalTracker.statHolidays and are shown only under the original records.
+    const region = holidayRegion(s);
+    for (const [date, h] of regionHolidays(region, year)) {
+      add({ kind: "holiday", id: "holiday/" + date, type: "Stat", name: h.name, start: date, end: date,
+        days: 0, hours: 0, status: h.note ? region.country.noteLabel : region.country.label, source: "Holiday" });
     }
     rows.sort((a, b) => a.start.localeCompare(b.start));
     const sum = statuses => rows.reduce((n, r) => n + (r.type === "Vacation" && statuses.includes(r.status) ? r.days : 0), 0);
@@ -456,6 +828,10 @@
     shiftDate,
     shiftPeriod,
     periodDates,
+    holidayCountries,
+    holidayRegion,
+    regionHolidays,
+    holidayOn,
     duration,
     durationText,
     hours,

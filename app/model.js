@@ -674,13 +674,19 @@
   const meetEntry = (s, id) => s.entries.find((e) => (e.refs || []).some((r) => r.id === id));
   // Calendar matching. Rules live in s.rules under three kinds of key:
   //   a recurring series id                  -> task confirmed for that series
-  //   "domain:<attendee email domain>"       -> task for meetings with that organization ("" = asked, no rule)
-  //   "calendar:<Outlook calendar label>"    -> default task for that calendar ("" = none, "@skip" = never offer)
+  //   "calendar:<Outlook calendar label>"    -> suggested task for that calendar ("" = none)
+  //   "exclude:<Outlook calendar label>"     -> "@skip" when that calendar's meetings are not included
+  // Before December 29, 2026 "calendar:" also held "@skip". That still counts as not included.
+  // Older workspaces can also hold "domain:<email domain>" keys. They are no longer read.
   const SKIP = "@skip";
-  const publicDomains = new Set(["gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com",
-    "yahoo.com", "yahoo.ca", "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "shaw.ca", "telus.net"]);
+  const calendarIncluded = (s, label) => s.rules["exclude:" + label] !== SKIP && s.rules["calendar:" + label] !== SKIP;
+  // Include or leave out one calendar. Its suggested task is kept either way.
+  function includeCalendar(s, label, include) {
+    if (s.rules["calendar:" + label] === SKIP) s.rules["calendar:" + label] = "";
+    if (include) delete s.rules["exclude:" + label];
+    else s.rules["exclude:" + label] = SKIP;
+  }
   const calendarsOf = (m) => m.calendars || (m.calendar ? [m.calendar] : []);
-  const domainOf = (email) => (/@([^@\s>]+)$/.exec(String(email || "").toLowerCase()) || [])[1] || "";
   function ownAddresses(meetings) {
     const own = new Set();
     for (const m of meetings) for (const c of calendarsOf(m)) {
@@ -689,36 +695,15 @@
     }
     return own;
   }
-  // Organizations in the meeting, excluding your own accounts and personal mail services.
-  function meetingDomains(m, own = ownAddresses([m])) {
-    const ownDomains = new Set([...own].map(domainOf));
-    const counts = new Map();
-    for (const a of m.attendees || []) {
-      const d = domainOf(a.email);
-      if (!d || own.has(a.email.toLowerCase()) || ownDomains.has(d) || publicDomains.has(d)) continue;
-      counts.set(d, (counts.get(d) || 0) + 1);
-    }
-    return [...counts].sort((a, b) => b[1] - a[1]).map(([d]) => d);
-  }
-  function domainRule(s, domain) {
-    for (let d = domain; d.includes("."); d = d.slice(d.indexOf(".") + 1))
-      if (Object.hasOwn(s.rules, "domain:" + d)) return { key: "domain:" + d, task: s.rules["domain:" + d] };
-    return null;
-  }
   const usable = (s, id) => {
     const { task, engagement, client } = context(s, id);
     return !!(task && !task.archived && engagement && !engagement.archived && client && !client.archived);
   };
-  function suggestedTask(s, meeting, own) {
+  function suggestedTask(s, meeting) {
     const candidates = [s.rules[meeting.series]];
-    for (const d of meetingDomains(meeting, own)) candidates.push(domainRule(s, d)?.task);
-    for (const c of calendarsOf(meeting)) candidates.push(s.rules["calendar:" + c]);
+    for (const c of calendarsOf(meeting)) if (calendarIncluded(s, c)) candidates.push(s.rules["calendar:" + c]);
     candidates.push(meeting.task);
     return candidates.find((id) => id && usable(s, id)) || "";
-  }
-  // Domains in a meeting that have never been asked about.
-  function newDomains(s, meeting, own) {
-    return meetingDomains(meeting, own).filter((d) => !domainRule(s, d));
   }
   // Outlook can hold the same invitation in more than one synchronized calendar.
   function mergeMeetings(rows) {
@@ -730,19 +715,43 @@
         continue;
       }
       for (const c of calendarsOf(row)) if (!seen.calendars.includes(c)) seen.calendars.push(c);
+      // Answered from any one account is answered.
+      if (!row.unanswered) seen.unanswered = false;
+      if (!row.away) seen.away = false;
       for (const a of row.attendees || [])
         if (!seen.attendees.some((x) => x.email === a.email && x.name === a.name)) seen.attendees.push(a);
     }
     return [...byId.values()];
   }
+  // When Outlook cannot read one calendar, keep the meetings last read from it.
+  function keepUnread(previous, result) {
+    const failed = new Set((result.calendars || []).filter((c) => c.failed).map((c) => c.label));
+    const read = new Set(result.events.map((m) => m.id));
+    return result.events.concat(previous.filter((m) => !read.has(m.id) && calendarsOf(m).some((c) => failed.has(c))));
+  }
+  // An out-of-office item is often a copy that blocks time on one calendar for a meeting held on another.
+  // It counts as a copy when meetings on other included calendars cover at least half of its time.
+  function awayCopy(s, m, meetings) {
+    if (!m.away) return false;
+    const mine = calendarsOf(m), a = stamp(m.date, m.start), b = stamp(m.date, m.end);
+    let covered = 0, cursor = a;
+    const others = meetings.filter((x) => !x.away && x.date === m.date &&
+      calendarsOf(x).some((c) => calendarIncluded(s, c)) && !calendarsOf(x).some((c) => mine.includes(c)))
+      .map((x) => [stamp(x.date, x.start), stamp(x.date, x.end)]).sort((x, y) => x[0] - y[0]);
+    for (const [from, to] of others) {
+      const start = Math.max(from, cursor), end = Math.min(to, b);
+      if (end > start) { covered += end - start; cursor = end; }
+    }
+    return covered * 2 >= b - a;
+  }
   const started = (m, now) => stamp(m.date, m.start) <= now;
   function pendingMeetings(s, meetings, scope, now = Date.now()) {
     const handled = new Set(s.ignored);
     for (const entry of s.entries) for (const ref of entry.refs || []) handled.add(ref.id);
-    const own = ownAddresses(meetings);
     return meetings.filter((m) => started(m, now) && !handled.has(m.id) && !(m.series && handled.has(m.series)) &&
-      !calendarsOf(m).some((c) => s.rules["calendar:" + c] === SKIP) &&
-      (!scope || context(s, suggestedTask(s, m, own)).client?.id === scope));
+      // A meeting on two calendars is offered while either one is included.
+      (!calendarsOf(m).length || calendarsOf(m).some((c) => calendarIncluded(s, c))) && !awayCopy(s, m, meetings) &&
+      (!scope || context(s, suggestedTask(s, m)).client?.id === scope));
   }
   // The note line a meeting contributes to an entry: title, then who attended.
   // A pulled meeting becomes one line of the entry's notes: its time and title.
@@ -758,9 +767,8 @@
     return people.slice(0, 6).join(", ") + (people.length > 6 ? ", +" + (people.length - 6) + " more" : "");
   }
   // Remember what the user confirmed so the next meeting lands in the same place.
-  function learnMeeting(s, m, task, remember = [], own) {
+  function learnMeeting(s, m, task) {
     if (m.series) s.rules[m.series] = task;
-    for (const d of newDomains(s, m, own)) s.rules["domain:" + d] = remember.includes(d) ? task : "";
   }
   // Pull several meetings into one entry: the span runs first start to last end, and the gaps become break time.
   function meetingSpan(list) {
@@ -805,10 +813,10 @@
         refs: [ref],
       });
     }
-    learnMeeting(s, m, fields.task, fields.remember || [], fields.own);
+    learnMeeting(s, m, fields.task);
   }
   // Mark a meeting as recorded inside time that already overlaps it. Its line joins that entry's notes,
-  // and a recurring series learns the entry's task. Organizations are left to be asked about later.
+  // and a recurring series learns the entry's task.
   function linkMeeting(s, m, entryId) {
     if (meetEntry(s, m.id)) throw Error("This meeting already has a time entry.");
     const a = stamp(m.date, m.start),
@@ -857,16 +865,18 @@
     meetEntry,
     suggestedTask,
     pendingMeetings,
+    awayCopy,
     reviewMeeting,
     mergeMeetings,
     ownAddresses,
-    meetingDomains,
-    newDomains,
     meetingNote,
     meetingPeople,
     linkMeeting,
     learnMeeting,
     meetingSpan,
     SKIP,
+    calendarIncluded,
+    includeCalendar,
+    keepUnread,
   };
 });

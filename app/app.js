@@ -84,7 +84,8 @@ let workspace,
   meetings = [],
   calendarList = [],
   own = new Set(),
-  calendarStatus = "Checking calendar…";
+  calendarStatus = "Checking calendar…",
+  calendarRead = "";
 const pageFromUrl = () => ({ "#calendar": "calendar", "#reports": "reports", "#vacation": "vacation", "#setup": "setup" })[location.hash] || "daily";
 let pageName = pageFromUrl();
 function navigatePage(name) {
@@ -145,17 +146,18 @@ async function checkCalendar() {
   try {
     const result = await daybookStore.calendar(workspace);
     if (seq !== pollSeq) return;
-    meetings = result.events;
+    meetings = D.keepUnread(meetings, result);
+    calendarRead = D.clock(Date.now());
     calendarList = mergeCalendars(result.calendars || []);
     own = D.ownAddresses(meetings);
     calendarStatus =
       result.source +
       " · Checked " +
-      D.clock(Date.now());
+      calendarRead;
   } catch (e) {
     if (seq !== pollSeq) return;
-    meetings = [];
-    calendarStatus = e.message || "Calendar unavailable.";
+    // One missed check does not empty the list: the meetings already read stay until the next good one.
+    calendarStatus = (calendarRead ? "Showing meetings read at " + calendarRead + ". " : "") + (e.message || "Calendar unavailable.");
   }
   if (workspace) {
     renderMeetings();
@@ -169,13 +171,15 @@ function mergeCalendars(list) {
   for (const c of list) {
     const seen = byLabel.get(c.label);
     if (!seen) byLabel.set(c.label, { ...c });
-    else Object.assign(seen, { meetings: seen.meetings + c.meetings, failed: seen.failed && c.failed });
+    else Object.assign(seen, { meetings: seen.meetings + c.meetings, failed: seen.failed && c.failed,
+      left: Object.fromEntries([...new Set([...Object.keys(seen.left || {}), ...Object.keys(c.left || {})])]
+        .map((k) => [k, (seen.left?.[k] || 0) + (c.left?.[k] || 0)])) });
   }
   return [...byLabel.values()];
 }
 const currentClient = () => workspace.clients.find((c) => c.id === scope);
 const scoped = (task) => !scope || D.context(workspace, task).client?.id === scope;
-const predictedTask = (m) => D.suggestedTask(workspace, m, own);
+const predictedTask = (m) => D.suggestedTask(workspace, m);
 const meetingById = (id) => meetings.find((m) => m.id === id);
 const taskLabel = (id) => {
   const c = D.context(workspace, id);
@@ -188,28 +192,9 @@ const taskChoices = (selected) =>
     .join("");
 const meetingLine = (m) =>
   [m.start + "–" + m.end, (m.calendars || [m.calendar]).filter(Boolean).join(", "),
-    m.attendees?.length ? m.attendees.length + (m.attendees.length === 1 ? " attendee" : " attendees") : ""]
+    m.attendees?.length ? m.attendees.length + (m.attendees.length === 1 ? " attendee" : " attendees") : "",
+    m.unanswered ? "Invitation not answered" : "", m.away ? "Out of office" : ""]
     .filter(Boolean).join(" · ");
-// Ask once per new organization whether its meetings should go to the chosen task from now on.
-function rememberFields(list, d, taskId) {
-  const domains = [...new Set(list.flatMap((m) => D.newDomains(workspace, m, own)))];
-  d.seenDomains ||= [];
-  d.remember ||= [];
-  // Pre-tick only when one organization is involved and the calendar has no default client. A meeting with
-  // several organizations, or on a calendar that already has a client, is more likely to include guests.
-  const calendarDefault = list.some((m) => (m.calendars || [m.calendar]).some((c) => workspace.rules?.["calendar:" + c]));
-  for (const x of domains) if (!d.seenDomains.includes(x)) {
-    d.seenDomains.push(x);
-    if (domains.length === 1 && !calendarDefault) d.remember.push(x);
-  }
-  view.shownDomains = domains;
-  if (!domains.length) return "";
-  const target = taskId && D.activeTasks(workspace).some((t) => t.id === taskId) ? taskLabel(taskId) : "the chosen task";
-  return '<fieldset class="pull"><legend>New organizations</legend>' +
-    domains.map((x) => '<label class="check"><input type="checkbox" name="remember" value="' + esc(x) + '"' +
-      (d.remember.includes(x) ? " checked" : "") + ">Send @" + esc(x) + " meetings to " + esc(target) + " from now on</label>").join("") +
-    hint("Tick only organizations whose meetings are always for this client, not guests. Unticked ones use the calendar’s default. You can change these in Workspace settings.") + "</fieldset>";
-}
 function render() {
   const s = workspace;
   if (scope && (!currentClient() || currentClient().archived)) scope = "";
@@ -425,7 +410,8 @@ function renderMeetings() {
         '<div class="meeting-row"><div class="row-block"><strong>' +
         esc(m.title) +
         "</strong><small>" +
-        esc(m.start + "–" + m.end + " · " + (D.context(s, predictedTask(m)).client?.name || "Choose client")) +
+        esc(m.start + "–" + m.end + " · " + (D.context(s, predictedTask(m)).client?.name || "Choose client") +
+          (m.unanswered ? " · Not answered" : "") + (m.away ? " · Out of office" : "")) +
         '</small></div><div class="meeting-actions">' +
         button("review", "Skip…", "text-button", m.id) +
         button("record", "Record", "review", m.id) +
@@ -536,7 +522,7 @@ function settings() {
   countries.addEventListener("change", listRegions);
   listRegions();
 }
-// Calendar sources: where meetings come from, every calendar found there, and the task each one goes to.
+// Calendar sources: where meetings come from, whether each calendar is included, and the client it suggests.
 const outlookOn = () => outlookAvailable && workspace.settings.outlook;
 function calendarSources() {
   const s = workspace.settings;
@@ -562,7 +548,7 @@ function calendarSources() {
             : "This edition shows sample meeting suggestions. Your recorded entries appear on the calendar as you save them.")) +
       matchingFields() +
       (outlookOn()
-        ? hint("Daybook reads meetings from the last 31 days that have already started, when the workspace opens and every minute while it is open. Left out: holiday and birthday calendars, and meetings that are all-day, private, tentative, free, declined, cancelled or run past midnight.")
+        ? hint("Daybook reads meetings from the last 31 days that have already started, when the workspace opens and every minute while it is open. Invitations you have not answered and items shown as out of office are offered and marked. An out-of-office item is skipped when meetings on your other included calendars cover at least half of its time. Left out: holiday and birthday calendars, and meetings that are all-day, private, free, declined, cancelled, answered as tentative or run past midnight.")
         : ""),
     "Save calendar sources",
     outlookOn() ? button("sources-refresh", "Check Outlook now", "text-button") : "",
@@ -571,12 +557,11 @@ function calendarSources() {
 }
 function matchingLists() {
   const keys = Object.keys(workspace.rules);
-  const calendars = new Set(keys.filter((k) => k.startsWith("calendar:")).map((k) => k.slice(9)));
+  const calendars = new Set(keys.filter((k) => /^(calendar|exclude):/.test(k)).map((k) => k.slice(k.indexOf(":") + 1)));
   for (const c of calendarList) calendars.add(c.label);
   for (const m of meetings) for (const c of m.calendars || (m.calendar ? [m.calendar] : [])) calendars.add(c);
   return {
     calendars: [...calendars].sort(),
-    domains: keys.filter((k) => k.startsWith("domain:")).map((k) => k.slice(7)).sort(),
   };
 }
 // What the last check found in one calendar.
@@ -585,37 +570,41 @@ function calendarFound(label) {
   const found = calendarList.find((c) => c.label === label);
   if (!found) return "Not in Outlook at the last check.";
   if (found.failed) return "Outlook could not read this calendar at the last check.";
-  return (found.meetings || "No") + (found.meetings === 1 ? " meeting" : " meetings") + " in the last 31 days.";
+  const left = Object.entries(leftOut).filter(([k]) => found.left?.[k]).map(([k, label]) => found.left[k] + " " + label);
+  const copies = meetings.filter((m) => (m.calendars || [m.calendar]).includes(label) && D.awayCopy(workspace, m, meetings))
+    .map((m) => m.title.trim() + " (" + dateText(m.date, { month: "short", day: "numeric" }) + ")");
+  return (found.meetings || "No") + (found.meetings === 1 ? " meeting" : " meetings") + " in the last 31 days." +
+    (left.length ? " Left out: " + left.join(", ") + "." : "") +
+    (copies.length ? " Skipped as copies of meetings on your other calendars: " + copies.join(", ") + "." : "");
 }
-// Which client, engagement and task each calendar and organization goes to.
+// The reader's reasons for leaving an item out, in the order they are listed.
+const leftOut = { private: "private", tentative: "tentative", free: "free", allDay: "all-day",
+  pastMidnight: "past midnight", declined: "declined", cancelled: "cancelled", noLength: "with no length" };
+// Whether each calendar is included, then the client each one suggests.
 function matchingFields() {
-  const { calendars, domains } = matchingLists();
-  if (!calendars.length && !domains.length) return "";
+  const { calendars } = matchingLists();
+  if (!calendars.length) return "";
   const rule = (key) => workspace.rules[key] ?? "";
+  const included = calendars.filter((c) => D.calendarIncluded(workspace, c));
   const note = (c) => (calendarFound(c) ? '<small class="field-note">' + esc(calendarFound(c)) + "</small>" : "");
   return '<fieldset class="pull"><legend>Your calendars</legend>' +
-    hint("A meeting goes to the task you confirmed for its recurring series, then to its attendees’ organization, then to its calendar’s default. Billable follows the engagement.") +
-    (calendars.length ? "" : hint("No calendars found yet.")) +
-    calendars.map((c, i) => field(c, select("cal" + i,
-      opt("", "No default (choose each time)", rule("calendar:" + c)) +
-      opt(D.SKIP, "Don’t offer these meetings", rule("calendar:" + c)) + taskChoices(rule("calendar:" + c))) + note(c))).join("") +
-    "</fieldset>" +
-    (domains.length
-      ? '<fieldset class="pull"><legend>Organizations</legend>' +
-        domains.map((x, i) => field("@" + x, select("dom" + i,
-          opt("", "No rule (choose each time)", rule("domain:" + x)) +
-          opt("@forget", "Forget (ask again next time)", "") + taskChoices(rule("domain:" + x))))).join("") +
-        "</fieldset>"
-      : "");
+    calendars.map((c, i) => {
+      const now = D.calendarIncluded(workspace, c) ? "yes" : "no";
+      return field(c, select("inc" + i, opt("yes", "Include these meetings", now) + opt("no", "Don’t include these meetings", now)) + note(c));
+    }).join("") +
+    (included.length
+      ? '<details class="pull-more"><summary>Suggested client for each calendar</summary>' +
+        hint("Fills in the client when you record a meeting. You can change it each time. A recurring series you confirmed comes first, then this. Billable follows the engagement.") +
+        included.map((c) => field(c, select("cal" + calendars.indexOf(c),
+          opt("", "No suggestion (choose each time)", rule("calendar:" + c)) + taskChoices(rule("calendar:" + c))))).join("") +
+        "</details>"
+      : "") +
+    "</fieldset>";
 }
 function saveMatching(s, data) {
   view.calendars.forEach((c, i) => {
     if (Object.hasOwn(data, "cal" + i)) s.rules["calendar:" + c] = data["cal" + i];
-  });
-  view.domains.forEach((x, i) => {
-    const v = data["dom" + i];
-    if (v === "@forget") delete s.rules["domain:" + x];
-    else if (v !== undefined) s.rules["domain:" + x] = v;
+    if (Object.hasOwn(data, "inc" + i)) D.includeCalendar(s, c, data["inc" + i] === "yes");
   });
 }
 function catalog() {
@@ -904,17 +893,16 @@ function pullFields(d) {
   const row = (m) => '<label class="pull-row"><input type="checkbox" name="meeting" value="' + esc(m.id) + '"' +
     (d.meetings.includes(m.id) ? " checked" : "") + '><span class="row-block"><strong>' +
     esc((m.date !== d.date ? dateText(m.date, { month: "short", day: "numeric" }) + " " : "") +
-      m.start + "–" + m.end + " " + m.title) + "</strong>" +
+      m.start + "–" + m.end + " " + m.title + (m.unanswered ? " (not answered)" : "") + (m.away ? " (out of office)" : "")) + "</strong>" +
     (narrowed && clientOf(m)?.id === d.client ? "" : "<small>" + esc(clientOf(m)?.name || "No client match") + "</small>") +
     "</span></label>";
   const first = list.filter(mine), rest = list.filter((m) => !mine(m));
-  const ticked = list.filter((m) => d.meetings.includes(m.id));
   return '<fieldset class="pull"><legend>Add meetings to notes</legend>' +
     (d.clientFrom && !d.picked ? hint("Client set to " + d.clientFrom + " from the ticked meeting. Change it above if needed.") : "") +
     (first.length ? first.map(row).join("") : hint("No meetings for this client on this date.")) +
     (rest.length ? '<details class="pull-more"' + (rest.some((m) => d.meetings.includes(m.id)) ? " open" : "") +
       "><summary>Other meetings that day (" + rest.length + ")</summary>" + rest.map(row).join("") + "</details>" : "") +
-    "</fieldset>" + rememberFields(ticked.filter((m) => !D.meetEntry(workspace, m.id)), d, d.task);
+    "</fieldset>";
 }
 function entryDialog(id, copy, meetingId) {
   const e = copy || workspace.entries.find((x) => x.id === id);
@@ -1038,7 +1026,7 @@ function entryTimestamp(date, clock, previous) {
   const time = new Date(previous);
   return new Date(stamp).setSeconds(time.getSeconds(), time.getMilliseconds());
 }
-// Link ticked meetings to the entry and learn where their series and organizations belong.
+// Link ticked meetings to the entry and learn where their series belong.
 function entryRefs(s, existing, task, pulled) {
   const shown = view.shownMeetings || [];
   const refs = (existing?.refs || []).filter((r) => !shown.includes(r.id) || pulled.meetings.includes(r.id));
@@ -1049,11 +1037,11 @@ function entryRefs(s, existing, task, pulled) {
     const other = D.meetEntry(s, m.id);
     if (other && other.id !== existing?.id) throw Error("“" + m.title + "” is already recorded in another entry.");
     refs.push({ id: m.id, fingerprint: D.fingerprint(m) });
-    D.learnMeeting(s, m, task, pulled.remember, own);
+    D.learnMeeting(s, m, task);
   }
   return refs;
 }
-function saveEntry(s, d, pulled = { meetings: [], remember: [] }) {
+function saveEntry(s, d, pulled = { meetings: [] }) {
   const task = resolveTask(s, d),
     { engagement } = D.context(s, task.id);
   const existing = s.entries.find((e) => e.id === view.id);
@@ -1164,21 +1152,16 @@ function drawMeeting() {
       : hint("No recorded time overlaps this meeting. Choose Record instead to create an entry, or Dismiss if it doesn’t need one.")) +
     (m.series ? hint("Always ignore this series hides every future occurrence too.") : "");
 }
-// Ticked meetings and organization choices are multi-value fields that formData() would collapse.
+// Ticked meetings are a multi-value field that formData() would collapse.
 function pulledFields() {
-  const all = new FormData(form);
-  const shown = view.shownDomains || [];
-  const remember = (view.data.remember || []).filter((x) => !shown.includes(x)).concat(all.getAll("remember"));
-  return { meetings: all.getAll("meeting"), remember };
+  return { meetings: new FormData(form).getAll("meeting") };
 }
 function captureFields() {
   const d = view.data,
     data = formData();
   Object.assign(d, data);
   if (view.type === "entry") d.billable = !!data.billable;
-  const pulled = pulledFields();
-  d.remember = pulled.remember;
-  if (view.type === "entry") d.meetings = pulled.meetings;
+  if (view.type === "entry") d.meetings = pulledFields().meetings;
 }
 form.addEventListener("change", (event) => {
   const name = event.target.name;
@@ -1261,6 +1244,7 @@ form.addEventListener("submit", (event) => {
         if (switched) {
           meetings = [];
           calendarList = [];
+          calendarRead = "";
           calendarStatus = "Checking calendar…";
           renderMeetings();
         }

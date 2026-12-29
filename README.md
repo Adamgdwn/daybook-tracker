@@ -46,7 +46,7 @@ Here, Tidemark Studio has **7h 15m recorded**, of which **6h 30m is billable**. 
 
 ## Data, meetings, and backups
 
-Every edition includes the time-entry calendar with holidays for your Canadian province or US state, meeting review, vacation tracker, and Excel and printable company reports. **Not yet recorded** starts with sample meetings. Live calendar capture is available in the Windows desktop edition with classic Outlook. It reads every synchronized calendar in the profile and sends each meeting to a client by its recurring series, its attendees' organization or its calendar.
+Every edition includes the time-entry calendar with holidays for your Canadian province or US state, meeting review, vacation tracker, and Excel and printable company reports. **Not yet recorded** starts with sample meetings. Live calendar capture is available in the Windows desktop edition with classic Outlook. It reads every synchronized calendar in the profile and sends each meeting to a client by its recurring series or its calendar.
 
 Use **Workspace setup → Download backup** to keep a copy of all your work. In another edition, choose **Restore backup** and select that file. HTML saves in the current browser profile, so make a backup before clearing browser data or moving the file. [Backup and storage guide](docs/getting-started.md#back-up-or-move-to-another-pc)
 

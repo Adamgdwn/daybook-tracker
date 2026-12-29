@@ -105,38 +105,21 @@ function mapped() {
   Object.assign(s.rules, {
     "calendar:me@northwind.example": "north-work",
     "calendar:me@practice.example": "me-ops",
-    "domain:tidemark.example": "tide-meet",
   });
   return s;
 }
-test("an organization rule outranks the calendar default and a confirmed series outranks both", () => {
+test("a confirmed series outranks the calendar's suggestion, and attendees do not change it", () => {
   const s = mapped();
-  const tide = outlook("t", "me@practice.example", ["me@practice.example", "jo@Tidemark.example"]);
-  const ops = outlook("o", "me@practice.example", ["me@practice.example"]);
-  const north = outlook("n", "me@northwind.example", ["me@northwind.example", "lee@northwind.example"]);
-  const sub = outlook("s", "me@practice.example", ["a@studio.tidemark.example"]);
+  const ops = outlook("o", "me@practice.example", ["me@practice.example", "jo@tidemark.example"]);
+  const north = outlook("n", "me@northwind.example", ["lee@northwind.example"]);
   const loose = outlook("x", "me@home.example", ["friend@gmail.com"]);
-  const all = [tide, ops, north, sub, loose];
-  const own = D.ownAddresses(all);
-  assert.deepEqual(all.map((m) => D.suggestedTask(s, m, own)), ["tide-meet", "me-ops", "north-work", "tide-meet", ""]);
-  s.rules["outlook/series"] = "me-ops";
-  assert.equal(D.suggestedTask(s, { ...tide, series: "outlook/series" }, own), "me-ops");
-  assert.equal(D.context(s, D.suggestedTask(s, north, own)).engagement.billable, false);
-  assert.deepEqual(D.pendingMeetings(s, all, "tide", noon), [tide, sub]);
-});
-test("own accounts and personal mail services never become organization rules, and new ones are asked once", () => {
-  const s = mapped();
-  const m = outlook("g", "me@northwind.example",
-    ["me@northwind.example", "x@harbor.example", "y@harbor.example", "z@gmail.com", "me@practice.example"]);
-  const own = D.ownAddresses([m, outlook("p", "me@practice.example", [])]);
-  assert.deepEqual(D.meetingDomains(m, own), ["harbor.example"]);
-  D.learnMeeting(s, m, "north-work", [], own);
-  assert.equal(s.rules["domain:harbor.example"], "");
-  assert.deepEqual(D.newDomains(s, m, own), []);
-  assert.equal(D.suggestedTask(s, m, own), "north-work");
-  const s2 = mapped();
-  D.learnMeeting(s2, m, "tide-meet", ["harbor.example"], own);
-  assert.equal(D.suggestedTask(s2, { ...m, calendar: "me@practice.example" }, own), "tide-meet");
+  const all = [ops, north, loose];
+  assert.deepEqual(all.map((m) => D.suggestedTask(s, m)), ["me-ops", "north-work", ""]);
+  assert.equal(D.context(s, D.suggestedTask(s, north)).engagement.billable, false);
+  assert.deepEqual(D.pendingMeetings(s, all, "me", noon), [ops]);
+  const series = { ...ops, series: "outlook/series" };
+  D.learnMeeting(s, series, "tide-meet");
+  assert.equal(D.suggestedTask(s, series), "tide-meet");
 });
 test("only started meetings are offered, and skipped calendars and ignored series stay out", () => {
   const s = mapped();

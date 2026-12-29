@@ -19,16 +19,31 @@ function Get-Address($recipient) {
     return ''
 }
 
-function Read-Folder($folder, $label) {
+# Why an item is left out, or nothing when Daybook should offer it. Each item counts under its first reason.
+function Get-LeftOut($item) {
+    if (($item.MeetingStatus -band 4) -ne 0) { return 'cancelled' }
+    if ($item.ResponseStatus -eq 4) { return 'declined' }
+    if ($item.Sensitivity -ne 0) { return 'private' }
+    if ($item.AllDayEvent) { return 'allDay' }
+    if ($item.End -le $item.Start) { return 'noLength' }
+    if ($item.Start.Date -ne $item.End.Date) { return 'pastMidnight' }
+    if ($item.BusyStatus -eq 0) { return 'free' }
+    # Outlook holds an invitation as tentative until it is answered (5 is olResponseNotResponded). Those are offered.
+    if ($item.BusyStatus -eq 1 -and $item.ResponseStatus -ne 5) { return 'tentative' }
+    return ''
+}
+
+function Read-Folder($folder, $label, $left) {
     $items = $folder.Items
     $items.Sort('[Start]')
     $items.IncludeRecurrences = $true
     $window = $items.Restrict("[Start] >= '$from' AND [Start] < '$to'")
     $item = $window.GetFirst()
     while ($null -ne $item) {
-        if ($item.Class -eq 26 -and !$item.AllDayEvent -and $item.Sensitivity -eq 0 -and
-            ($item.MeetingStatus -band 4) -eq 0 -and $item.ResponseStatus -ne 4 -and
-            $item.BusyStatus -in @(2, 4) -and $item.Start.Date -eq $item.End.Date -and $item.End -gt $item.Start) {
+        $reason = ''
+        if ($item.Class -eq 26) { $reason = Get-LeftOut $item }
+        if ($reason) { $left[$reason] = 1 + [int]$left[$reason] }
+        elseif ($item.Class -eq 26) {
             $seriesId = [string]$item.GlobalAppointmentID
             if (!$seriesId) { $seriesId = [string]$item.EntryID }
             $key = 'outlook/' + $seriesId
@@ -51,7 +66,8 @@ function Read-Folder($folder, $label) {
             }
             $rows.Add([ordered]@{ id = $key; series = $series; title = [string]$item.Subject
                 date = $item.Start.ToString('yyyy-MM-dd'); start = $item.Start.ToString('HH:mm'); end = $item.End.ToString('HH:mm')
-                location = [string]$item.Location; calendar = $label; attendees = $attendees.ToArray(); source = 'Classic Outlook' })
+                location = [string]$item.Location; calendar = $label; attendees = $attendees.ToArray()
+                unanswered = ($item.ResponseStatus -eq 5); away = ($item.BusyStatus -eq 3); source = 'Classic Outlook' })
         }
         $item = $window.GetNext()
     }
@@ -69,8 +85,9 @@ foreach ($store in $session.Stores) {
         if ($folder.EntryID -ne $calendar.EntryID -or $folder.Name -ne 'Calendar') { $label = $name + ' / ' + $folder.Name }
         $before = $rows.Count
         $failed = $false
-        try { Read-Folder $folder $label } catch { $failed = $true }
-        $calendars.Add([ordered]@{ label = $label; meetings = $rows.Count - $before; failed = $failed })
+        $left = @{}
+        try { Read-Folder $folder $label $left } catch { $failed = $true }
+        $calendars.Add([ordered]@{ label = $label; meetings = $rows.Count - $before; failed = $failed; left = $left })
     }
 }
 ConvertTo-Json -InputObject ([ordered]@{ events = $rows.ToArray(); calendars = $calendars.ToArray() }) -Depth 6 -Compress

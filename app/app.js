@@ -555,7 +555,7 @@ function calendarSources() {
             : "This edition shows sample meeting suggestions. Your recorded entries appear on the calendar as you save them.")) +
       matchingFields() +
       (outlookOn()
-        ? hint("Daybook reads meetings from the last 31 days that have already started, when the workspace opens and every minute while it is open. Invitations you have not answered, and items shown as free or out of office, are offered and marked. An out-of-office item is skipped when meetings on your other included calendars cover at least half of its time. Left out: holiday and birthday calendars, and meetings that are all-day, private, declined, cancelled, answered as tentative or run past midnight.")
+        ? hint("Daybook reads meetings from the last 31 days through today, when the workspace opens and every minute while it is open. Meetings later today can be added in an entry, and join Not yet recorded once they start. Invitations you have not answered, and items shown as free or out of office, are offered and marked. An out-of-office item is skipped when meetings on your other included calendars cover at least half of its time. Left out: holiday and birthday calendars, and meetings that are all-day, private, declined, cancelled, answered as tentative or run past midnight.")
         : ""),
     "Save calendar sources",
     outlookOn() ? button("sources-refresh", "Check Outlook now", "text-button") : "",
@@ -856,7 +856,8 @@ function moveEndDate(endDate, from, to) {
 function entryMeetings(d) {
   const entry = view.id && workspace.entries.find((x) => x.id === view.id);
   const linked = new Set((entry?.refs || []).map((r) => r.id));
-  const pending = new Set(D.pendingMeetings(workspace, meetings, "").map((m) => m.id));
+  // Meetings later today count too: a day is often filled in before it is over.
+  const pending = new Set(D.pendingMeetings(workspace, meetings, "", Infinity).map((m) => m.id));
   const client = d.client;
   const first = (m) => (D.context(workspace, predictedTask(m)).client?.id === client ? 0 : 1);
   return meetings
@@ -894,7 +895,9 @@ function applyMeetings(d, before = [], fillTime = false) {
 function pullFields(d) {
   const list = entryMeetings(d);
   view.shownMeetings = list.map((m) => m.id);
-  if (!list.length) return "";
+  if (!list.length)
+    return '<fieldset class="pull"><legend>Add meetings to notes</legend>' +
+      hint("No meetings to add for this date. Daybook reads the last 31 days through today.") + "</fieldset>";
   const clientOf = (m) => D.context(workspace, predictedTask(m)).client;
   // Until the client is chosen on purpose, the form's client is only a guess, so every meeting is shown.
   const narrowed = d.picked && d.client;

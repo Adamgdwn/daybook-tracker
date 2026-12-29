@@ -108,7 +108,7 @@ function renderCalendar() {
   if (copying) $("#calendar-copy").innerHTML = '<span>Choose a date to copy <strong>' +
     esc(D.context(workspace, copying.task).task.name) + '</strong>.</span>' + button("cal-cancel-copy", "Cancel", "text-button");
   $("#calendar-window").textContent = "Calendar meetings from " +
-    dateText(D.shiftDate(today, -31), { month: "short", day: "numeric" }) + " to now can be pulled into entries.";
+    dateText(D.shiftDate(today, -31), { month: "short", day: "numeric" }) + " through today can be pulled into entries.";
 }
 
 function openCalendarCopy(id, date) {

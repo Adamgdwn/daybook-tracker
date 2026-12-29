@@ -1,11 +1,12 @@
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 # Read every calendar in the local user's classic Outlook profile, including synchronized accounts.
-# Daybook is a reporting ledger, so only meetings that have already started in the last 31 days are read.
+# Daybook is a reporting ledger, so it reads the last 31 days through the end of today. Today's later meetings
+# are only offered in the entry form, for a day filled in before it is over.
 $app = New-Object -ComObject Outlook.Application
 $session = $app.GetNamespace('MAPI')
 $from = [DateTime]::Today.AddDays(-31).ToString('g')
-$to = [DateTime]::Now.ToString('g')
+$to = [DateTime]::Today.AddDays(1).ToString('g')
 $smtpTag = 'http://schemas.microsoft.com/mapi/proptag/0x39FE001E'
 $rows = [Collections.Generic.List[object]]::new()
 # One line per calendar found, so Daybook can list calendars that have no meetings yet or could not be read.

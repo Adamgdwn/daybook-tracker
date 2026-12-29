@@ -822,16 +822,25 @@
     }
     learnMeeting(s, m, fields.task);
   }
-  // Mark a meeting as recorded inside time that already overlaps it. Its line joins that entry's notes,
-  // and a recurring series learns the entry's task.
+  // Work already recorded on the meeting's day, which the meeting can join without adding time.
+  // Entries whose hours cover it come first, then entries for the client it suggests. Time off is left out.
+  function meetingEntries(s, m) {
+    const [a, b] = meetingRange(m), suggested = suggestedTask(s, m);
+    const client = suggested && context(s, suggested).client?.id;
+    const covers = (e) => e.start != null && overlap(a, b, e.start, e.end);
+    const rank = (e) => (covers(e) ? 0 : 2) + (client && context(s, e.task).client?.id === client ? 0 : 1);
+    return s.entries.filter((e) => (e.date === m.date || covers(e)) && !timeOffType(s, e)).sort((x, y) => rank(x) - rank(y));
+  }
+  // Mark a meeting as recorded inside an entry from its day. Its line joins that entry's notes, the entry's
+  // time and billing stay as they are, and a recurring series learns the entry's task unless it belongs to another client.
   function linkMeeting(s, m, entryId) {
     if (meetEntry(s, m.id)) throw Error("This meeting already has a time entry.");
-    const [a, b] = meetingRange(m);
-    const entry = s.entries.find((e) => e.id === entryId && e.start != null && overlap(a, b, e.start, e.end));
-    if (!entry) throw Error("Choose recorded time that overlaps this meeting.");
+    const entry = meetingEntries(s, m).find((e) => e.id === entryId);
+    if (!entry) throw Error("Choose work recorded on the day of this meeting.");
     entry.refs = [...(entry.refs || []), { id: m.id, fingerprint: fingerprint(m) }];
     entry.note = [entry.note, meetingNote(m)].filter(Boolean).join("\n");
-    if (m.series) s.rules[m.series] = entry.task;
+    const suggested = suggestedTask(s, m);
+    if (!suggested || context(s, suggested).client?.id === context(s, entry.task).client?.id) learnMeeting(s, m, entry.task);
   }
   return {
     colors,
@@ -880,6 +889,7 @@
     meetingNote,
     meetingPeople,
     linkMeeting,
+    meetingEntries,
     learnMeeting,
     meetingSpan,
     SKIP,

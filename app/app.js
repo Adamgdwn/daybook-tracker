@@ -1132,33 +1132,48 @@ function saveTimer(s, data) {
   s.timer.started = started;
   D.stop(s, ended);
 }
-// Skipping a meeting: dismiss it, ignore its series, or mark it recorded inside time you already have.
-// New time comes only from Record, so every entry made from a meeting goes through the full entry form.
-function meetingDialog(id) {
-  const m = meetings.find((x) => x.id === id);
+// Recording a meeting on a day that already has work adds it to one of those entries, so the day's time does
+// not grow. Separate time is a choice made here, or what Record does on a day with no work recorded.
+function recordMeeting(id) {
+  const m = meetingById(id);
   if (!m) return notice("This meeting is no longer in the calendar.");
-  const [a, b] = D.meetingRange(m);
-  const candidates = workspace.entries.filter((e) => e.start != null && D.overlap(a, b, e.start, e.end));
-  modal("meeting", "Skip or link meeting", "", candidates.length ? "Link to entry" : "",
-    button("dismiss", "Dismiss", "danger-text", id) +
-    (m.series ? button("ignore-series", "Always ignore this series", "danger-text", m.series) : "") +
-    button("record", "Record instead", "subtle", id));
-  Object.assign(view, { id, meeting: m, candidates, data: { link: candidates[0]?.id || "" } });
+  const candidates = D.meetingEntries(workspace, m);
+  if (!candidates.length) return entryDialog("", null, id);
+  modal("meeting", "Record meeting", "", "Add to entry", button("record-separate", "Record as separate time", "subtle", id));
+  Object.assign(view, { id, meeting: m, candidates, data: { link: candidates[0].id } });
   drawMeeting();
 }
+// Skipping a meeting: dismiss it, or ignore its series.
+function skipMeeting(id) {
+  const m = meetingById(id);
+  if (!m) return notice("This meeting is no longer in the calendar.");
+  modal("skip", "Skip meeting", meetingSummary(m) +
+    (m.series ? hint("Always ignore this series hides every future occurrence too.") : ""), "",
+    button("dismiss", "Dismiss", "danger-text", id) +
+    (m.series ? button("ignore-series", "Always ignore this series", "danger-text", m.series) : ""));
+}
+const meetingSummary = (m) =>
+  '<p class="manage-group"><strong>' + esc(m.title) + "</strong></p>" +
+  hint(dateText(m.date, { weekday: "short", month: "short", day: "numeric" }) + " · " + meetingLine(m)) +
+  (D.meetingPeople(m, own) ? hint(D.meetingPeople(m, own)) : "");
 function drawMeeting() {
   const { data: d, meeting: m, candidates } = view;
-  $("#fields").innerHTML =
-    '<p class="manage-group"><strong>' + esc(m.title) + "</strong></p>" +
-    hint(dateText(m.date, { weekday: "short", month: "short", day: "numeric" }) + " · " + meetingLine(m)) +
-    (D.meetingPeople(m, own) ? hint(D.meetingPeople(m, own)) : "") +
-    (candidates.length
-      ? field("Already recorded in", select("link", candidates.map((e) => {
-          const ctx = D.context(workspace, e.task);
-          return opt(e.id, D.clock(e.start) + "–" + D.clock(e.end) + " " + ctx.client.name + " / " + ctx.task.name, d.link);
-        }).join(""))) + hint("Adds the meeting as a line in that entry’s notes and takes it off Not yet recorded. The entry’s time does not change.")
-      : hint("No recorded time overlaps this meeting. Choose Record instead to create an entry, or Dismiss if it doesn’t need one.")) +
-    (m.series ? hint("Always ignore this series hides every future occurrence too.") : "");
+  const [a, b] = D.meetingRange(m);
+  const entry = candidates.find((e) => e.id === d.link);
+  const covered = entry.start != null && D.overlap(a, b, entry.start, entry.end);
+  const theirs = D.context(workspace, predictedTask(m)).client, client = D.context(workspace, entry.task).client;
+  $("#fields").innerHTML = meetingSummary(m) +
+    (theirs && theirs.id !== client.id ? '<p class="field-note warning">' + esc("Suggested client: " + theirs.name + ". This entry is for " + client.name +
+      ", so adding the meeting puts its title in the notes for " + client.name + ".") + "</p>" : "") +
+    field("Add to", select("link", candidates.map((e) => {
+      const ctx = D.context(workspace, e.task);
+      return opt(e.id, (e.start != null ? D.clock(e.start) + "–" + D.clock(e.end) + " · " : "") + D.hours(e.minutes) + " · " +
+        ctx.client.name + " / " + ctx.task.name, d.link);
+    }).join(""))) +
+    hint("Adds the meeting as a line in that entry’s notes. The entry stays at " + D.hours(entry.minutes) + ".") +
+    hint(covered
+      ? "The meeting falls within this entry’s hours. Separate time is added on top, so those hours count twice."
+      : "If the meeting was extra work, choose Record as separate time. That adds its time to the day.");
 }
 // Ticked meetings are a multi-value field that formData() would collapse.
 function pulledFields() {
@@ -1286,7 +1301,7 @@ form.addEventListener("submit", (event) => {
           throw Error("This meeting changed. Reopen it to see the latest details.");
         D.linkMeeting(s, latest, data.link);
       },
-      "Meeting linked.",
+      "Meeting added to the entry. Its time did not change.",
       closeDialog,
     );
   } else if (view.type === "date") {
@@ -1365,8 +1380,9 @@ document.addEventListener("click", (event) => {
   if (action === "restore") return $("#backup-file").click();
   if (action === "catalog") return catalog();
   if (action === "quick" || action === "edit") return entryDialog(id);
-  if (action === "review") return meetingDialog(id);
-  if (action === "record") return entryDialog("", null, id);
+  if (action === "review") return skipMeeting(id);
+  if (action === "record") return recordMeeting(id);
+  if (action === "record-separate") return entryDialog("", null, id);
   if (action === "pending-date") {
     selectedDate = id;
     return render();

@@ -145,16 +145,20 @@ test("the same invitation on two calendars is offered once, and several meetings
   assert.equal(D.meetingPeople(many, own), "p1, p2, p3, p4, p5, p6, +1 more");
   assert.equal(D.meetingNote(many), "• 09:00–11:00 Workshop n");
 });
-test("linking a meeting to overlapping time adds its line, keeps the time and learns only the series", () => {
+test("linking a meeting to overlapping time adds its line, keeps the time, and the series keeps its own client", () => {
   const s = mapped();
   s.entries.push({ id: "e1", task: "tide-meet", date: day, start: D.stamp(day, "08:30"), end: D.stamp(day, "12:00"),
     breakMinutes: 0, minutes: 210, billable: true, note: "Drafted agenda" });
   const m = outlook("l", "me@practice.example", ["jo@harbor.example"], { series: "outlook/l" });
-  const domains = { ...s.rules };
+  const rules = { ...s.rules };
   D.linkMeeting(s, m, "e1");
   assert.equal(s.entries[0].minutes, 210);
   assert.equal(s.entries[0].note, "Drafted agenda\n• 09:00–11:00 Workshop l");
-  assert.equal(s.rules["outlook/l"], "tide-meet");
-  assert.equal(s.rules["domain:harbor.example"], domains["domain:harbor.example"]);
+  // The entry is another client's, so the series does not move there. The same client's entry does teach it.
+  assert.deepEqual(s.rules, rules);
+  s.tasks.push({ id: "me-plan", engagement: "me-g", name: "Planning" });
+  s.entries.push({ ...s.entries[0], id: "e2", task: "me-plan", refs: [] });
+  D.linkMeeting(s, { ...m, id: "outlook/l2" }, "e2");
+  assert.equal(s.rules["outlook/l"], "me-plan");
   assert.throws(() => D.linkMeeting(s, m, "e1"), /already has/);
 });

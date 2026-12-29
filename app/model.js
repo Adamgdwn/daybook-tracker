@@ -718,6 +718,7 @@
       // Answered from any one account is answered.
       if (!row.unanswered) seen.unanswered = false;
       if (!row.away) seen.away = false;
+      if (!row.free) seen.free = false;
       for (const a of row.attendees || [])
         if (!seen.attendees.some((x) => x.email === a.email && x.name === a.name)) seen.attendees.push(a);
     }
@@ -729,13 +730,19 @@
     const read = new Set(result.events.map((m) => m.id));
     return result.events.concat(previous.filter((m) => !read.has(m.id) && calendarsOf(m).some((c) => failed.has(c))));
   }
+  // Outlook can hold a meeting that ends when it starts. It counts as one minute so it can still overlap recorded time.
+  function meetingRange(m) {
+    const start = stamp(m.date, m.start);
+    return [start, Math.max(stamp(m.date, m.end), start + 60000)];
+  }
+  const meetingTimes = (m) => (m.end === m.start ? m.start : m.start + "–" + m.end);
   // An out-of-office item is often a copy that blocks time on one calendar for a meeting held on another.
   // It counts as a copy when meetings on other included calendars cover at least half of its time.
   function awayCopy(s, m, meetings) {
     if (!m.away) return false;
-    const mine = calendarsOf(m), a = stamp(m.date, m.start), b = stamp(m.date, m.end);
+    const mine = calendarsOf(m), [a, b] = meetingRange(m);
     let covered = 0, cursor = a;
-    const others = meetings.filter((x) => !x.away && x.date === m.date &&
+    const others = meetings.filter((x) => !x.away && !x.free && x.date === m.date &&
       calendarsOf(x).some((c) => calendarIncluded(s, c)) && !calendarsOf(x).some((c) => mine.includes(c)))
       .map((x) => [stamp(x.date, x.start), stamp(x.date, x.end)]).sort((x, y) => x[0] - y[0]);
     for (const [from, to] of others) {
@@ -756,7 +763,7 @@
   // The note line a meeting contributes to an entry: title, then who attended.
   // A pulled meeting becomes one line of the entry's notes: its time and title.
   function meetingNote(m) {
-    return "• " + m.start + "–" + m.end + " " + m.title;
+    return "• " + meetingTimes(m) + " " + m.title;
   }
   // Who else attended, for reviewing a meeting. Long invitations are shortened.
   function meetingPeople(m, own = ownAddresses([m])) {
@@ -819,8 +826,7 @@
   // and a recurring series learns the entry's task.
   function linkMeeting(s, m, entryId) {
     if (meetEntry(s, m.id)) throw Error("This meeting already has a time entry.");
-    const a = stamp(m.date, m.start),
-      b = stamp(m.date, m.end);
+    const [a, b] = meetingRange(m);
     const entry = s.entries.find((e) => e.id === entryId && e.start != null && overlap(a, b, e.start, e.end));
     if (!entry) throw Error("Choose recorded time that overlaps this meeting.");
     entry.refs = [...(entry.refs || []), { id: m.id, fingerprint: fingerprint(m) }];
@@ -866,6 +872,8 @@
     suggestedTask,
     pendingMeetings,
     awayCopy,
+    meetingRange,
+    meetingTimes,
     reviewMeeting,
     mergeMeetings,
     ownAddresses,

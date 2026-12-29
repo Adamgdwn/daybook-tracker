@@ -190,10 +190,13 @@ const taskChoices = (selected) =>
   D.activeTasks(workspace)
     .map((t) => opt(t.id, taskLabel(t.id) + (D.context(workspace, t.id).engagement.billable ? " · billable" : " · not billable"), selected))
     .join("");
+// How Outlook marks a meeting, where that says something about whether to record it.
+const meetingMarks = (m) => [m.unanswered && "Not answered", m.away && "Out of office", m.free && "Free",
+  m.end === m.start && "No length in Outlook"].filter(Boolean);
 const meetingLine = (m) =>
-  [m.start + "–" + m.end, (m.calendars || [m.calendar]).filter(Boolean).join(", "),
+  [D.meetingTimes(m), (m.calendars || [m.calendar]).filter(Boolean).join(", "),
     m.attendees?.length ? m.attendees.length + (m.attendees.length === 1 ? " attendee" : " attendees") : "",
-    m.unanswered ? "Invitation not answered" : "", m.away ? "Out of office" : ""]
+    ...meetingMarks(m)]
     .filter(Boolean).join(" · ");
 function render() {
   const s = workspace;
@@ -382,12 +385,17 @@ function tick() {
     .join(":");
 }
 // Meetings waiting on other days: a total, a Next button to work back through them, and the most recent days.
+// The Calendar page marks those days on the grid instead, so there it is only the total.
 function backlog(others, shown) {
   if (!others.size) return "";
   const dates = [...others.keys()].sort().reverse();
   const total = [...others.values()].reduce((a, b) => a + b, 0);
   const next = dates.find((x) => x < selectedDate) || dates[0];
   const short = (x) => dateText(x, { month: "short", day: "numeric" });
+  if (pageName === "calendar")
+    return '<div class="pending-dates"><p class="pending-summary">' +
+      esc(total + (shown ? " more" : "") + (total === 1 ? " meeting" : " meetings") + " waiting on other days, back to " +
+        short(dates.at(-1)) + ". Days with meetings to record are marked on the calendar.") + "</p></div>";
   const dateButton = (x) => button("pending-date", short(x) + " (" + others.get(x) + ")", "text-button", x);
   return '<div class="pending-dates"><p class="pending-summary"><span>' +
     esc(total + (shown ? " more" : "") + (total === 1 ? " meeting" : " meetings") + " waiting on other days, back to " +
@@ -410,8 +418,7 @@ function renderMeetings() {
         '<div class="meeting-row"><div class="row-block"><strong>' +
         esc(m.title) +
         "</strong><small>" +
-        esc(m.start + "–" + m.end + " · " + (D.context(s, predictedTask(m)).client?.name || "Choose client") +
-          (m.unanswered ? " · Not answered" : "") + (m.away ? " · Out of office" : "")) +
+        esc([D.meetingTimes(m), D.context(s, predictedTask(m)).client?.name || "Choose client", ...meetingMarks(m)].join(" · ")) +
         '</small></div><div class="meeting-actions">' +
         button("review", "Skip…", "text-button", m.id) +
         button("record", "Record", "review", m.id) +
@@ -548,7 +555,7 @@ function calendarSources() {
             : "This edition shows sample meeting suggestions. Your recorded entries appear on the calendar as you save them.")) +
       matchingFields() +
       (outlookOn()
-        ? hint("Daybook reads meetings from the last 31 days that have already started, when the workspace opens and every minute while it is open. Invitations you have not answered and items shown as out of office are offered and marked. An out-of-office item is skipped when meetings on your other included calendars cover at least half of its time. Left out: holiday and birthday calendars, and meetings that are all-day, private, free, declined, cancelled, answered as tentative or run past midnight.")
+        ? hint("Daybook reads meetings from the last 31 days that have already started, when the workspace opens and every minute while it is open. Invitations you have not answered, and items shown as free or out of office, are offered and marked. An out-of-office item is skipped when meetings on your other included calendars cover at least half of its time. Left out: holiday and birthday calendars, and meetings that are all-day, private, declined, cancelled, answered as tentative or run past midnight.")
         : ""),
     "Save calendar sources",
     outlookOn() ? button("sources-refresh", "Check Outlook now", "text-button") : "",
@@ -578,8 +585,8 @@ function calendarFound(label) {
     (copies.length ? " Skipped as copies of meetings on your other calendars: " + copies.join(", ") + "." : "");
 }
 // The reader's reasons for leaving an item out, in the order they are listed.
-const leftOut = { private: "private", tentative: "tentative", free: "free", allDay: "all-day",
-  pastMidnight: "past midnight", declined: "declined", cancelled: "cancelled", noLength: "with no length" };
+const leftOut = { private: "private", tentative: "tentative", allDay: "all-day",
+  pastMidnight: "past midnight", declined: "declined", cancelled: "cancelled" };
 // Whether each calendar is included, then the client each one suggests.
 function matchingFields() {
   const { calendars } = matchingLists();
@@ -869,7 +876,9 @@ function applyMeetings(d, before = [], fillTime = false) {
   if (!list.length) return;
   if (fillTime) {
     const span = D.meetingSpan(list);
-    Object.assign(d, { mode: "exact", date: list[0].date, endDate: "", start: D.clock(span.start), end: D.clock(span.end),
+    Object.assign(d, { mode: "exact", date: list[0].date, endDate: "", start: D.clock(span.start),
+      // A meeting with no length leaves the end for you to fill in.
+      end: span.end > span.start ? D.clock(span.end) : "",
       breakMinutes: span.breakMinutes });
   }
   // When no client was chosen on purpose, use the one the meetings map to.
@@ -893,7 +902,7 @@ function pullFields(d) {
   const row = (m) => '<label class="pull-row"><input type="checkbox" name="meeting" value="' + esc(m.id) + '"' +
     (d.meetings.includes(m.id) ? " checked" : "") + '><span class="row-block"><strong>' +
     esc((m.date !== d.date ? dateText(m.date, { month: "short", day: "numeric" }) + " " : "") +
-      m.start + "–" + m.end + " " + m.title + (m.unanswered ? " (not answered)" : "") + (m.away ? " (out of office)" : "")) + "</strong>" +
+      D.meetingTimes(m) + " " + m.title + meetingMarks(m).map((x) => " (" + x.toLowerCase().replace("outlook", "Outlook") + ")").join("")) + "</strong>" +
     (narrowed && clientOf(m)?.id === d.client ? "" : "<small>" + esc(clientOf(m)?.name || "No client match") + "</small>") +
     "</span></label>";
   const first = list.filter(mine), rest = list.filter((m) => !mine(m));
@@ -1128,8 +1137,7 @@ function saveTimer(s, data) {
 function meetingDialog(id) {
   const m = meetings.find((x) => x.id === id);
   if (!m) return notice("This meeting is no longer in the calendar.");
-  const a = D.stamp(m.date, m.start),
-    b = D.stamp(m.date, m.end);
+  const [a, b] = D.meetingRange(m);
   const candidates = workspace.entries.filter((e) => e.start != null && D.overlap(a, b, e.start, e.end));
   modal("meeting", "Skip or link meeting", "", candidates.length ? "Link to entry" : "",
     button("dismiss", "Dismiss", "danger-text", id) +

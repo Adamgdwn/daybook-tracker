@@ -15,7 +15,7 @@ function placeDayPanels(destination) {
 
 function calendarItems(dates) {
   const today = D.day();
-  const days = new Map(dates.map((date) => [date, { items: [], minutes: 0, planned: date > today }]));
+  const days = new Map(dates.map((date) => [date, { items: [], minutes: 0, planned: date > today, waiting: 0 }]));
   for (const entry of workspace.entries) {
     const day = days.get(entry.date);
     if (!day || !scoped(entry.task)) continue;
@@ -23,8 +23,9 @@ function calendarItems(dates) {
     day.minutes += entry.minutes;
     day.items.push({ id: entry.id, client, kind: "recorded", planned: day.planned, label: task.name, time: entry.start == null ? "" : D.clock(entry.start), detail: D.hours(entry.minutes) });
   }
-  // This is a reporting calendar: it shows saved time only, and time dated after today as planned.
-  // Unrecorded meetings wait in "Not yet recorded" and in the entry form until they are pulled into an entry.
+  // This is a reporting calendar: it shows saved time, and time dated after today as planned.
+  // Meetings not recorded yet are only counted. They wait in "Not yet recorded" until they are pulled into an entry.
+  for (const m of D.pendingMeetings(workspace, meetings, scope)) if (days.has(m.date)) days.get(m.date).waiting++;
   for (const day of days.values()) day.items.sort((a, b) => (a.time || "24:00").localeCompare(b.time || "24:00"));
   return days;
 }
@@ -46,7 +47,7 @@ function calendarCell(date, day, today) {
   const selected = date === selectedDate;
   const outside = calendarMode === "month" && date.slice(0, 7) !== selectedDate.slice(0, 7);
   const region = D.holidayRegion(workspace), holiday = D.holidayOn(region, date);
-  const label = dateText(date, weekdayDate) + ", " + (holiday ? holidayText(region, holiday) + ", " : "") + D.hours(day.minutes) + (day.planned ? " planned, " : " recorded, ") + day.items.length + " items";
+  const label = dateText(date, weekdayDate) + ", " + (holiday ? holidayText(region, holiday) + ", " : "") + D.hours(day.minutes) + (day.planned ? " planned, " : " recorded, ") + day.items.length + " items" + (day.waiting ? ", " + day.waiting + " to record" : "");
   const limit = calendarMode === "week" ? 6 : 2;
   return '<div class="cal-cell' + (outside ? " outside" : "") + (selected ? " selected" : "") +
     (date === today ? " today" : "") + (holiday ? " holiday" + (holiday.note ? " optional" : "") : "") + '" data-cell-date="' + date + '"><button class="cal-day" data-action="cal-day" data-id="' +
@@ -55,7 +56,9 @@ function calendarCell(date, day, today) {
     (day.minutes ? esc(D.hours(day.minutes)) : "") + '</small></button>' +
     (holiday ? '<div class="cal-holiday" aria-hidden="true">' + esc(holiday.name) + (holiday.note ? ' <small>' + esc(holiday.note) + '</small>' : "") + '</div>' : "") + '<div class="cal-chips">' +
     day.items.slice(0, limit).map(calendarChip).join("") + '</div>' +
-    (day.items.length > limit ? button("cal-more", "+" + (day.items.length - limit) + " more", "cal-more", date) : "") + '</div>';
+    (day.items.length > limit ? button("cal-more", "+" + (day.items.length - limit) + " more", "cal-more", date) : "") +
+    (day.waiting ? '<button type="button" class="cal-wait" data-action="cal-wait" data-id="' + date + '" aria-label="' +
+      esc(day.waiting + (day.waiting === 1 ? " meeting" : " meetings") + " to record, " + dateText(date, weekdayDate)) + '"><b>' + day.waiting + "</b><span> to record</span></button>" : "") + '</div>';
 }
 
 function renderCalendar() {
@@ -128,7 +131,7 @@ function calendarAction(action, id, el) {
   if (action === "cal-prev" || action === "cal-next") selectedDate = D.shiftPeriod(selectedDate, calendarMode, action === "cal-prev" ? -1 : 1);
   if (action === "cal-mode") calendarMode = id;
   if (action === "cal-today") selectedDate = D.day();
-  if (action === "cal-day" || action === "cal-more" || action === "cal-item") {
+  if (action === "cal-day" || action === "cal-more" || action === "cal-item" || action === "cal-wait") {
     const date = el.closest("[data-cell-date]").dataset.cellDate;
     if (copyEntryId) return openCalendarCopy(copyEntryId, date);
     selectedDate = date;
@@ -137,6 +140,7 @@ function calendarAction(action, id, el) {
       if (el.dataset.kind === "recorded") return entryDialog(id);
       return meetingDialog(id);
     }
+    if (action === "cal-wait") return $("#meeting-panel").scrollIntoView({ block: "center" });
     if (action !== "cal-day") $("#agenda-date").scrollIntoView({ block: "start" });
     return;
   }

@@ -1289,3 +1289,11 @@ dialog, .timer-choice select, .field input, .field textarea, .field select { bac
   .cal-holiday { width: 14px; height: 3px; margin: 1px auto 3px; padding: 0; overflow: hidden; text-indent: 100%; white-space: nowrap; border-radius: 2px; background: var(--clay); }
   .optional .cal-holiday { background: transparent; border: 1px solid var(--clay); }
 }
+/* Meetings waiting to be recorded, counted on the calendar grid. */
+.cal-wait { position: relative; z-index: 1; justify-self: start; margin-top: 3px; padding: 1px 6px; border: 1px dashed var(--clay); border-radius: 4px; background: transparent; color: #7d432d; font-size: .72rem; line-height: 1.4; }
+.cal-wait b { font-weight: 650; }
+.cal-wait:hover { background: white; }
+@media (max-width: 650px) {
+  .cal-wait { display: block; margin: 2px auto 0; padding: 0 5px; }
+  .cal-wait span { display: none; }
+}

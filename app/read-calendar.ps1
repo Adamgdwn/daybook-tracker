@@ -25,9 +25,7 @@ function Get-LeftOut($item) {
     if ($item.ResponseStatus -eq 4) { return 'declined' }
     if ($item.Sensitivity -ne 0) { return 'private' }
     if ($item.AllDayEvent) { return 'allDay' }
-    if ($item.End -le $item.Start) { return 'noLength' }
     if ($item.Start.Date -ne $item.End.Date) { return 'pastMidnight' }
-    if ($item.BusyStatus -eq 0) { return 'free' }
     # Outlook holds an invitation as tentative until it is answered (5 is olResponseNotResponded). Those are offered.
     if ($item.BusyStatus -eq 1 -and $item.ResponseStatus -ne 5) { return 'tentative' }
     return ''
@@ -67,7 +65,7 @@ function Read-Folder($folder, $label, $left) {
             $rows.Add([ordered]@{ id = $key; series = $series; title = [string]$item.Subject
                 date = $item.Start.ToString('yyyy-MM-dd'); start = $item.Start.ToString('HH:mm'); end = $item.End.ToString('HH:mm')
                 location = [string]$item.Location; calendar = $label; attendees = $attendees.ToArray()
-                unanswered = ($item.ResponseStatus -eq 5); away = ($item.BusyStatus -eq 3); source = 'Classic Outlook' })
+                unanswered = ($item.ResponseStatus -eq 5); away = ($item.BusyStatus -eq 3); free = ($item.BusyStatus -eq 0); source = 'Classic Outlook' })
         }
         $item = $window.GetNext()
     }
